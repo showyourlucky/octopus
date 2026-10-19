@@ -366,6 +366,12 @@
       },
       "clearSuccess": "日志已清空",
       "clearFailed": "清空失败"
+    },
+    "modelFilter": {
+      "label": "全局模型过滤",
+      "hint": "渠道拉取模型列表时的全局过滤正则，留空表示不过滤",
+      "example": "例如：^(gpt|claude)- 只保留 gpt/claude 开头",
+      "placeholder": "正则表达式，留空不过滤"
     }
   },
   "group": {

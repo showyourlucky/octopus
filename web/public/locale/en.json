@@ -366,6 +366,12 @@
       },
       "clearSuccess": "Logs cleared",
       "clearFailed": "Failed to clear logs"
+    },
+    "modelFilter": {
+      "label": "Global Model Filter",
+      "hint": "Global regex filter when fetching model lists; empty means no filter",
+      "example": "e.g. ^(gpt|claude)- keeps only gpt/claude",
+      "placeholder": "Regex, empty = no filter"
     }
   },
   "group": {

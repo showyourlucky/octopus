@@ -23,6 +23,7 @@ export const SettingKey = {
     CircuitBreakerCooldown: 'circuit_breaker_cooldown',
     CircuitBreakerMaxCooldown: 'circuit_breaker_max_cooldown',
     EmptyResponseIsFailure: 'empty_response_is_failure',
+    ModelFilter: 'model_filter',
 } as const;
 
 /**

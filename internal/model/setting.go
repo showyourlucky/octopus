@@ -20,6 +20,7 @@ const (
 	SettingKeyCircuitBreakerCooldown    SettingKey = "circuit_breaker_cooldown"     // 熔断基础冷却时间（秒）
 	SettingKeyCircuitBreakerMaxCooldown SettingKey = "circuit_breaker_max_cooldown" // 熔断最大冷却时间（秒），指数退避上限
 	SettingKeyEmptyResponseIsFailure    SettingKey = "empty_response_is_failure"    // 把空回复看做失败
+	SettingKeyModelFilter               SettingKey = "model_filter"               // 渠道拉取模型列表时的全局过滤正则；留空表示不过滤
 )
 
 type Setting struct {

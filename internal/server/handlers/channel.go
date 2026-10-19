@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/bestruirui/octopus/internal/relay"
 	"github.com/bestruirui/octopus/internal/server/middleware"
 	"github.com/bestruirui/octopus/internal/server/resp"
+	"github.com/dlclark/regexp2"
 	"github.com/bestruirui/octopus/internal/server/router"
 	"github.com/bestruirui/octopus/internal/task"
 	"github.com/gin-gonic/gin"
@@ -164,7 +166,37 @@ func fetchModel(c *gin.Context) {
 		resp.Error(c, http.StatusInternalServerError, err.Error())
 		return
 	}
+	// 全局模型过滤：设置页维护的正则，留空表示不过滤。
+	if filtered, err := applyGlobalModelFilter(models); err != nil {
+		resp.Error(c, http.StatusBadRequest, err.Error())
+		return
+	} else {
+		models = filtered
+	}
 	resp.Success(c, models)
+}
+
+// applyGlobalModelFilter 用 model_filter 设置过滤模型列表。
+func applyGlobalModelFilter(models []string) ([]string, error) {
+	globalFilter, _ := op.SettingGetString(model.SettingKeyModelFilter)
+	if globalFilter == "" {
+		return models, nil
+	}
+	re, err := regexp2.Compile(globalFilter, regexp2.ECMAScript)
+	if err != nil {
+		return nil, fmt.Errorf("invalid model_filter: %w", err)
+	}
+	out := make([]string, 0, len(models))
+	for _, name := range models {
+		matched, err := re.MatchString(name)
+		if err != nil {
+			return nil, fmt.Errorf("model_filter match error: %w", err)
+		}
+		if matched {
+			out = append(out, name)
+		}
+	}
+	return out, nil
 }
 
 func testChannelModel(c *gin.Context) {
