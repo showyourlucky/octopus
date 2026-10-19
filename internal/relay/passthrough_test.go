@@ -100,6 +100,12 @@ func TestExtractUsage(t *testing.T) {
 	if u == nil || u.PromptTokens != 5 || u.CompletionTokens != 15 {
 		t.Errorf("anthropic usage = %+v", u)
 	}
+	// Responses 流式 response.completed 事件（usage 在 response 下）
+	data = []byte(`{"type":"response.completed","response":{"usage":{"input_tokens":8,"output_tokens":12,"total_tokens":20}}}`)
+	u = extractUsage(InboundTypeOpenAIResponse, data)
+	if u == nil || u.PromptTokens != 8 || u.CompletionTokens != 12 || u.TotalTokens != 20 {
+		t.Errorf("responses stream usage = %+v", u)
+	}
 	// 无用量
 	u = extractUsage(InboundTypeOpenAIChat, []byte(`{"id":"x"}`))
 	if u != nil {

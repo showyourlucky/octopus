@@ -84,7 +84,7 @@ func (ra *relayAttempt) forwardPassthrough() (int, error) {
 	if err != nil {
 		return 0, wrapNonStreamTimeoutErr(fmt.Errorf("failed to send request: %w", err), ra.nonStreamTimeOutSec)
 	}
-	if err := ra.handlePassthroughResponse(hcReq, hcResp); err != nil {
+	if err := ra.handlePassthroughResponse(hcResp); err != nil {
 		return 0, wrapNonStreamTimeoutErr(err, ra.nonStreamTimeOutSec)
 	}
 	return hcResp.StatusCode, nil
@@ -108,7 +108,7 @@ func buildPassthroughBody(rawBody []byte, upstreamModel string, isStream bool, i
 
 // handlePassthroughResponse 处理透传非流式响应：原样写回客户端，
 // 并从原始 JSON 中提取用量做计费（best-effort，解析失败则用量为零）。
-func (ra *relayAttempt) handlePassthroughResponse(hcReq *httpclient.Request, hcResp *httpclient.Response) error {
+func (ra *relayAttempt) handlePassthroughResponse(hcResp *httpclient.Response) error {
 	contentType := hcResp.Headers.Get("Content-Type")
 	if contentType == "" {
 		contentType = "application/json"
@@ -272,7 +272,11 @@ func hasRawEventContent(inbound InboundType, ev *httpclient.StreamEvent) bool {
 		return gjson.GetBytes(ev.Data, "type").String() == "content_block_delta"
 	case InboundTypeOpenAIResponse:
 		t := gjson.GetBytes(ev.Data, "type").String()
-		return t == "response.output_text.delta" || t == "response.output_item.added"
+		// 内容类事件：output_text 增量、内容块、输出项。
+		return t == "response.output_text.delta" ||
+			t == "response.output_item.added" ||
+			t == "response.content_part.added" ||
+			t == "response.output_text.done"
 	default:
 		return true
 	}
@@ -285,10 +289,20 @@ func extractUsage(inbound InboundType, data []byte) *llm.Usage {
 	}
 	var prompt, completion, total int64
 	switch inbound {
-	case InboundTypeOpenAIChat, InboundTypeOpenAIResponse, InboundTypeOpenAIEmbedding:
+	case InboundTypeOpenAIChat, InboundTypeOpenAIEmbedding:
 		prompt = gjson.GetBytes(data, "usage.prompt_tokens").Int()
 		completion = gjson.GetBytes(data, "usage.completion_tokens").Int()
 		total = gjson.GetBytes(data, "usage.total_tokens").Int()
+	case InboundTypeOpenAIResponse:
+		// 非流式在顶层 usage；流式 response.completed 事件在 response.usage。
+		prompt = gjson.GetBytes(data, "usage.prompt_tokens").Int()
+		completion = gjson.GetBytes(data, "usage.completion_tokens").Int()
+		total = gjson.GetBytes(data, "usage.total_tokens").Int()
+		if total == 0 && prompt == 0 && completion == 0 {
+			prompt = gjson.GetBytes(data, "response.usage.input_tokens").Int()
+			completion = gjson.GetBytes(data, "response.usage.output_tokens").Int()
+			total = gjson.GetBytes(data, "response.usage.total_tokens").Int()
+		}
 	case InboundTypeAnthropic:
 		prompt = gjson.GetBytes(data, "usage.input_tokens").Int()
 		completion = gjson.GetBytes(data, "usage.output_tokens").Int()
