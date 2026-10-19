@@ -1,729 +1,729 @@
 {
-  "login": {
-    "username": "用户名",
-    "usernamePlaceholder": "请输入用户名",
-    "password": "密码",
-    "passwordPlaceholder": "请输入密码",
-    "apikey": "API 密钥",
-    "apikeyPlaceholder": "请输入 API 密钥 (sk-octopus-...)",
-    "mode": {
-      "user": "账户登录",
-      "apikey": "密钥登录"
-    },
-    "error": {
-      "generic": "登录失败,请检查登录凭据"
-    },
-    "button": {
-      "loading": "登录中...",
-      "submit": "登录"
-    }
-  },
-  "apiKeyDashboard": {
-    "error": "加载数据失败",
-    "logout": "退出",
-    "requestStats": "请求统计",
-    "totalStats": "全部统计",
-    "inputStats": "输入统计",
-    "outputStats": "输出统计",
-    "requestCount": "请求次数",
-    "timeConsumed": "消耗时间",
-    "totalToken": "消耗 Token",
-    "totalCost": "消耗费用",
-    "inputTokens": "输入 Tokens",
-    "inputCost": "输入费用",
-    "outputTokens": "输出 Tokens",
-    "outputCost": "输出费用",
-    "successRequests": "成功请求",
-    "failedRequests": "失败请求",
-    "quota": "剩余额度",
-    "unlimited": "无限制",
-    "expireAt": "过期时间",
-    "neverExpire": "永不过期",
-    "daysLeft": "天后到期",
-    "expired": "已过期",
-    "supportedModels": "支持的模型"
-  },
-  "navbar": {
-    "home": "主页",
-    "channel": "渠道",
-    "group": "分组",
-    "key": "密钥",
-    "model": "价格",
-    "log": "日志",
-    "setting": "设置"
-  },
-  "toolbar": {
-    "popover": {
-      "ariaLabel": "视图选项",
-      "layout": "布局",
-      "sort": "排序",
-      "grid": "网格",
-      "list": "列表",
-      "nameAsc": "名称正序",
-      "nameDesc": "名称倒序",
-      "createdAsc": "时间正序",
-      "createdDesc": "时间倒序",
-      "asc": "升序",
-      "desc": "降序",
-      "filter": {
-        "title": "筛选",
-        "channel": {
-          "all": "全部渠道",
-          "enabled": "仅启用",
-          "disabled": "仅禁用"
+    "login": {
+        "username": "用户名",
+        "usernamePlaceholder": "请输入用户名",
+        "password": "密码",
+        "passwordPlaceholder": "请输入密码",
+        "apikey": "API 密钥",
+        "apikeyPlaceholder": "请输入 API 密钥 (sk-octopus-...)",
+        "mode": {
+            "user": "账户登录",
+            "apikey": "密钥登录"
         },
-        "group": {
-          "all": "全部分组",
-          "withMembers": "有成员",
-          "empty": "空分组"
+        "error": {
+            "generic": "登录失败,请检查登录凭据"
         },
-        "model": {
-          "all": "全部模型",
-          "priced": "仅收费",
-          "free": "仅免费"
+        "button": {
+            "loading": "登录中...",
+            "submit": "登录"
         }
-      }
-    }
-  },
-  "common": {
-    "copy": {
-      "success": "复制成功",
-      "failed": "复制失败",
-      "noContent": "无可复制内容"
-    }
-  },
-  "home": {
-    "activity": {
-      "requestCount": "请求次数",
-      "waitTime": "等待时间",
-      "totalToken": "消耗 Token",
-      "totalCost": "消耗费用",
-      "noData": "无数据"
     },
-    "total": {
-      "requestStats": "请求统计",
-      "totalStats": "全部统计",
-      "inputStats": "输入统计",
-      "outputStats": "输出统计",
-      "requestCount": "请求次数",
-      "timeConsumed": "消耗时间",
-      "totalToken": "消耗 Token",
-      "totalCost": "消耗费用",
-      "inputTokens": "输入 Tokens",
-      "inputCost": "输入费用",
-      "outputTokens": "输出 Tokens",
-      "outputCost": "输出费用"
-    },
-    "chart": {
-      "title": "趋势",
-      "totalRequests": "请求次数",
-      "totalCost": "消费金额",
-      "totalTokens": "Tokens 消耗",
-      "timePeriod": "时间周期",
-      "metricType": {
-        "cost": "金额",
-        "count": "次数",
-        "tokens": "Tokens"
-      },
-      "period": {
-        "today": "今天",
-        "last7Days": "7天",
-        "last30Days": "30天"
-      }
-    },
-    "rank": {
-      "title": "排行榜",
-      "sortByCost": "金额",
-      "sortByCount": "次数",
-      "sortByTokens": "Tokens",
-      "noData": "暂无排行数据",
-      "successRate": "成功率"
-    }
-  },
-  "setting": {
-    "appearance": "外观",
-    "system": "系统",
-    "theme": {
-      "label": "主题",
-      "light": "浅色",
-      "dark": "深色",
-      "system": "跟随系统"
-    },
-    "language": {
-      "label": "语言",
-      "zh_hans": "简体中文",
-      "zh_hant": "繁体中文",
-      "en": "English"
-    },
-    "proxyUrl": {
-      "label": "代理地址",
-      "placeholder": "请输入代理地址"
-    },
-    "statsSaveInterval": {
-      "label": "统计保存周期（分钟）",
-      "placeholder": "请输入周期（分钟）"
-    },
-    "corsAllowOrigins": {
-      "label": "CORS 跨域白名单",
-      "hint": "为空禁止跨域，* 允许所有",
-      "example": "只允许指定域名: https://example.com,https://example2.com"
-    },
-    "circuitBreaker": {
-      "title": "熔断器配置",
-      "threshold": {
-        "label": "熔断触发阈值（连续失败次数）",
-        "placeholder": "请输入阈值"
-      },
-      "cooldown": {
-        "label": "基础冷却时间（秒）",
-        "placeholder": "请输入冷却时间"
-      },
-      "maxCooldown": {
-        "label": "最大冷却时间（秒）",
-        "placeholder": "请输入最大冷却时间"
-      },
-      "reset": {
-        "label": "重置熔断时间",
-        "button": "重置熔断时间",
-        "resetting": "重置中...",
-        "success": "熔断器状态已重置",
-        "failed": "熔断器重置失败"
-      },
-      "hint": "当渠道连续失败达到阈值后触发熔断，冷却时间按指数退避增长，上限为最大冷却时间"
-    },
-    "saved": "已保存",
-    "failover": {
-      "title": "故障转移",
-      "emptyResponseIsFailure": {
-        "label": "空响应视为失败",
-        "hint": "开启后，上游渠道返回空响应时将触发故障转移，切换到其他可用渠道"
-      }
-    },
-    "backup": {
-      "title": "备份 / 恢复",
-      "export": {
-        "title": "导出",
-        "includeLogs": "包含日志",
-        "includeStats": "包含统计",
-        "button": "下载 JSON",
-        "exporting": "导出中...",
-        "success": "开始导出"
-      },
-      "import": {
-        "title": "导入（增量）",
-        "selected": "已选择文件",
-        "button": "导入 JSON",
-        "importing": "导入中...",
-        "noFile": "请先选择 JSON 文件",
-        "success": "导入成功",
-        "failed": "导入失败",
-        "result": "导入结果"
-      }
-    },
-    "apiKey": {
-      "title": "API 密钥",
-      "empty": "暂无 API 密钥",
-      "add": "添加密钥",
-      "loadFailed": "加载失败",
-      "form": {
-        "name": "名称",
-        "maxCost": "最大金额",
-        "maxCostPlaceholder": "请输入金额",
-        "unlimited": "无限制",
-        "expireAt": "过期日期",
-        "selectDate": "选择日期",
-        "neverExpire": "永不过期",
-        "modelAccessType": "模型访问类型",
-        "modelAccess": {
-          "group": "分组模型",
-          "all_channel": "全渠道模型"
-        },
-        "modelAccessHint": {
-          "group": "仅允许查询和请求分组中的模型",
-          "all_channel": "允许查询和请求分组模型及所有渠道模型"
-        },
-        "supportedModels": "支持的模型",
-        "noModels": "暂无可选模型",
-        "modelsHint": "不选择则为无限制",
-        "enabled": "是否启用",
-        "cancel": "取消",
-        "create": "创建",
-        "save": "保存",
-        "confirm": "确认"
-      },
-      "stats": {
-        "noData": "暂无统计数据",
-        "inputToken": "输入 Token",
-        "outputToken": "输出 Token",
+    "apiKeyDashboard": {
+        "error": "加载数据失败",
+        "logout": "退出",
+        "requestStats": "请求统计",
+        "totalStats": "全部统计",
+        "inputStats": "输入统计",
+        "outputStats": "输出统计",
+        "requestCount": "请求次数",
+        "timeConsumed": "消耗时间",
+        "totalToken": "消耗 Token",
+        "totalCost": "消耗费用",
+        "inputTokens": "输入 Tokens",
         "inputCost": "输入费用",
+        "outputTokens": "输出 Tokens",
         "outputCost": "输出费用",
-        "requestSuccess": "成功请求",
-        "requestFailed": "失败请求"
-      },
-      "toast": {
-        "createSuccess": "API 密钥创建成功",
-        "createError": "API 密钥创建失败",
-        "updateSuccess": "API 密钥更新成功",
-        "updateError": "API 密钥更新失败",
-        "deleteSuccess": "API 密钥删除成功",
-        "deleteError": "API 密钥删除失败"
-      }
-    },
-    "llmPrice": {
-      "title": "模型价格",
-      "updateInterval": {
-        "label": "自动更新间隔（小时）",
-        "placeholder": "请输入间隔（小时）"
-      },
-      "manualUpdate": {
-        "label": "手动更新价格",
-        "button": "立即更新",
-        "updating": "更新中..."
-      },
-      "lastUpdate": "上次更新",
-      "neverUpdated": "从未更新",
-      "updateSuccess": "价格更新成功",
-      "updateFailed": "价格更新失败"
-    },
-    "llmSync": {
-      "title": "渠道同步",
-      "syncInterval": {
-        "label": "自动同步间隔（小时）",
-        "placeholder": "请输入间隔（小时）"
-      },
-      "manualSync": {
-        "label": "手动同步渠道",
-        "button": "立即同步",
-        "syncing": "同步中..."
-      },
-      "lastSync": "上次同步",
-      "neverSynced": "从未同步",
-      "syncSuccess": "渠道同步成功",
-      "syncFailed": "渠道同步失败"
-    },
-    "account": {
-      "title": "账户设置",
-      "save": "保存",
-      "saving": "保存中...",
-      "username": {
-        "label": "修改用户名",
-        "placeholder": "请输入新用户名",
-        "empty": "用户名不能为空",
-        "success": "用户名修改成功",
-        "failed": "用户名修改失败"
-      },
-      "password": {
-        "label": "修改密码",
-        "oldPlaceholder": "请输入当前密码",
-        "newPlaceholder": "请输入新密码",
-        "confirmPlaceholder": "请确认新密码",
-        "oldEmpty": "请输入当前密码",
-        "newEmpty": "请输入新密码",
-        "mismatch": "两次输入的密码不一致",
-        "tooShort": "密码长度至少为6位",
-        "change": "修改密码",
-        "success": "密码修改成功",
-        "failed": "密码修改失败"
-      }
-    },
-    "info": {
-      "title": "版本信息",
-      "currentVersion": "当前版本",
-      "latestVersion": "最新版本",
-      "buildTime": "构建时间",
-      "publishedAt": "发布时间",
-      "github": "GitHub 仓库",
-      "unknown": "未知",
-      "versionMismatch": "版本不匹配",
-      "versionMismatchHint": "前端版本 ({frontend}) 与后端版本 ({backend}) 不一致，可能是浏览器缓存问题，请强制刷新页面。",
-      "forceRefresh": "强制刷新",
-      "newVersionAvailable": "发现新版本可用",
-      "newVersionAvailableHint": "请先备份数据，然后更新系统",
-      "updateNow": "立即更新",
-      "updating": "更新中...",
-      "updateSuccess": "更新成功，服务即将重启",
-      "updateFailed": "更新失败"
-    },
-    "log": {
-      "title": "日志设置",
-      "enabled": {
-        "label": "启用历史日志"
-      },
-      "keepPeriod": {
-        "label": "日志保存天数",
-        "placeholder": "请输入天数"
-      },
-      "clear": {
-        "label": "清空历史日志",
-        "hint": "清空后会立刻整库回收磁盘。回收期间整站可能假死数分钟（转发、后台都会卡住）。",
-        "button": "清空",
-        "clearing": "回收中...",
-        "confirmTitle": "确认清空日志？",
-        "confirmDescription": "日志删除后会立刻对整个 SQLite 文件做磁盘回收。回收期间整站可能假死数分钟：转发请求、写日志、改配置都会卡住。请在页面等到完成，不要关闭或重复点击。",
-        "confirm": "确认清空",
-        "cancel": "取消",
-        "vacuumHint": "正在回收磁盘，整站可能假死数分钟，请勿关闭页面"
-      },
-      "clearSuccess": "日志已清空",
-      "clearFailed": "清空失败"
-    },
-    "modelFilter": {
-      "label": "全局模型过滤",
-      "hint": "渠道拉取模型列表时的全局过滤正则，留空表示不过滤",
-      "example": "例如：^(gpt|claude)- 只保留 gpt/claude 开头",
-      "placeholder": "正则表达式，留空不过滤"
-    }
-  },
-  "group": {
-    "toast": {
-      "created": "创建成功",
-      "createFailed": "创建失败",
-      "updated": "更新成功",
-      "updateFailed": "更新失败",
-      "deleted": "删除成功",
-      "autoAddFailed": "自动添加失败"
-    },
-    "create": {
-      "title": "创建分组",
-      "submit": "创建",
-      "submitting": "创建中..."
-    },
-    "card": {
-      "empty": "暂无规则",
-      "models": "模型（{count}）",
-      "loadingModels": "正在展开模型...",
-      "performanceMode": "性能模式：此处已关闭拖拽排序，请进入编辑弹窗进行完整拖拽排序。"
-    },
-    "detail": {
-      "actions": {
-        "edit": "编辑",
-        "cancel": "取消",
-        "save": "保存",
-        "copyName": "复制名称",
-        "delete": "删除",
-        "confirmDelete": "确认删除"
-      }
-    },
-    "form": {
-      "name": "分组名称",
-      "matchRegex": "匹配正则",
-      "matchRegexPlaceholder": "留空则默认按分组名称模糊匹配",
-      "matchRegexInvalid": "正则无效",
-      "firstTokenTimeOut": "首字超时",
-      "firstTokenTimeOutHint": "单位秒，仅流式响应起效，0 表示不限制",
-      "nonStreamTimeOut": "非流式超时",
-      "nonStreamTimeOutHint": "单位秒，仅非流式响应起效，0 表示不限制",
-      "sessionKeepTime": "会话保持",
-      "sessionKeepTimeHint": "单位秒，会话期间保持使用同一渠道，0 表示禁用",
-      "items": "已选模型",
-      "addItem": "添加模型",
-      "autoAdd": "自动添加",
-      "clear": "清空",
-      "selectChannel": "渠道",
-      "selectModel": "模型",
-      "moveToTop": "置顶",
-      "moveToBottom": "置底"
-    },
-    "mode": {
-      "roundRobin": "轮询",
-      "random": "随机",
-      "failover": "故障转移",
-      "weighted": "加权分配"
-    },
-    "empty": "暂无分组，点击左上角按钮创建",
-    "quickCreate": {
-      "title": "快速创建分组",
-      "searchPlaceholder": "搜索模型名称...",
-      "selectAll": "全选",
-      "ungroupedModels": "待选模型（未分组）",
-      "selectedConfig": "已选模型配置",
-      "configHint": "勾选上方模型后，在此配置每个分组的模式和排除字段",
-      "mode": "分组模式",
-      "exclude": "排除字段",
-      "excludePlaceholder": "输入排除词",
-      "excludeAdd": "+ 排除",
-      "regexPreview": "正则预览",
-      "prefix": "前缀",
-      "suffix": "后缀",
-      "batchCreate": "批量创建",
-      "creating": "创建中...",
-      "selectedCount": "已选择 {count} 个模型",
-      "noMatch": "没有匹配的模型",
-      "disabled": "已禁用",
-      "autoRegex": "自动正则",
-      "manualRegexPlaceholder": "输入匹配正则...",
-      "matchCount": "匹配 {count} 个模型",
-      "viewMatches": "查看",
-      "regexSyntaxError": "正则语法错误",
-      "toast": {
-        "createSuccess": "成功创建 {count} 个分组",
-        "createFailed": "批量创建失败",
-        "noneSelected": "请至少选择一个模型"
-      }
-    }
-  },
-  "model": {
-    "create": {
-      "title": "创建模型",
-      "name": "模型名称",
-      "input": "输入价格",
-      "output": "输出价格",
-      "cacheRead": "缓存读取",
-      "cacheWrite": "缓存写入",
-      "submit": "创建",
-      "submitting": "创建中..."
-    },
-    "toast": {
-      "updated": "模型价格已更新",
-      "updateFailed": "更新失败",
-      "deleted": "模型已删除",
-      "deleteFailed": "删除失败"
-    },
-    "card": {
-      "inputCache": "输入/缓存",
-      "outputCache": "输出/缓存",
-      "edit": "编辑",
-      "delete": "删除"
-    },
-    "overlay": {
-      "cancel": "取消",
-      "deleting": "删除中...",
-      "confirmDelete": "确认删除",
-      "input": "输入",
-      "output": "输出",
-      "cacheRead": "缓存读取",
-      "cacheWrite": "缓存写入",
-      "save": "保存"
-    }
-  },
-  "log": {
-    "list": {
-      "noMore": "没有更多日志了"
-    },
-    "card": {
-      "error": "错误",
-      "errorInfo": "错误信息",
-      "firstToken": "首字",
-      "totalTime": "总耗时",
-      "input": "输入",
-      "output": "输出",
-      "cost": "费用",
-      "requestContent": "请求内容",
-      "responseContent": "响应内容",
-      "noRequestContent": "(无请求内容)",
-      "noResponseContent": "(无响应内容)",
-      "firstTokenTime": "首字时间",
-      "tokens": "tokens",
-      "retryDetails": "重试详情",
-      "attempts": "次尝试",
-      "success": "成功",
-      "failed": "失败",
-      "tokenSpeed": "输出速度"
-    },
-    "filter": {
-      "group": "分组",
-      "model": "模型",
-      "retried": "重试",
-      "channel": "渠道",
-      "allGroups": "全部分组",
-      "allModels": "全部模型",
-      "allRetries": "全部重试状态",
-      "retriedYes": "重试过",
-      "retriedNo": "未重试",
-      "allChannels": "全部渠道",
-      "searchPlaceholder": "输入关键字筛选",
-      "noResult": "无匹配项"
-    },
-    "active": {
-      "title": "进行中 ({count})",
-      "waiting": "等待渠道…",
-      "outputChars": "已输出 {count} 字符"
-    }
-  },
-  "channel": {
-    "card": {
-      "requestCount": "请求次数",
-      "totalCost": "总成本",
-      "toast": {
-        "enabled": "渠道已启用",
-        "disabled": "渠道已禁用"
-      }
-    },
-    "modelTest": {
-      "tooltip": "测试渠道模型",
-      "title": "测试渠道模型",
-      "model": "测试模型",
-      "selectModel": "请选择模型",
-      "start": "开始测试",
-      "testingButton": "测试中...",
-      "testing": "正在发起真实模型请求...",
-      "success": "模型 {model} 测试成功，耗时 {duration}ms",
-      "unsupportedType": "当前第一版仅支持 Chat 类渠道测试",
-      "disabledChannel": "渠道未启用，无法发起测试",
-      "noModels": "当前渠道暂无可测试模型",
-      "key": "测试 Key",
-      "selectKey": "请选择 Key",
-      "noKeys": "当前渠道没有可用 Key",
-      "fallback": "允许其他 Key 接力",
-      "fallbackOffHint": "仅测试选中的 Key，失败即失败，便于精准定位问题 Key",
-      "fallbackOnHint": "由渠道按多 Key 重试配置自动选择起点 Key，失败时尝试其他可用 Key",
-      "close": "关闭"
-    },
-    "detail": {
-      "title": {
-        "edit": "编辑渠道",
-        "view": "渠道详情"
-      },
-      "sections": {
-        "requests": "请求详情",
-        "tokens": "Token 使用",
-        "costs": "成本详情",
-        "baseUrls": "Base URLs",
-        "keys": "密钥"
-      },
-      "noBaseUrls": "暂无 Base URL",
-      "noKeys": "暂无密钥",
-      "metrics": {
-        "totalRequests": "总请求",
-        "totalToken": "总 Token",
-        "totalCost": "总成本",
         "successRequests": "成功请求",
         "failedRequests": "失败请求",
-        "inputToken": "输入 Token",
-        "outputToken": "输出 Token",
-        "inputCost": "输入成本",
-        "outputCost": "输出成本",
-        "avgWaitTime": "等待时间"
-      },
-      "actions": {
-        "edit": "编辑",
-        "cancel": "取消",
-        "save": "保存",
-        "saving": "保存中...",
-        "delete": "删除",
-        "confirmDelete": "确认删除",
-        "deleting": "删除中..."
-      }
+        "quota": "剩余额度",
+        "unlimited": "无限制",
+        "expireAt": "过期时间",
+        "neverExpire": "永不过期",
+        "daysLeft": "天后到期",
+        "expired": "已过期",
+        "supportedModels": "支持的模型"
     },
-    "create": {
-      "dialogTitle": "创建新渠道",
-      "submit": "创建渠道",
-      "submitting": "创建中..."
+    "navbar": {
+        "home": "主页",
+        "channel": "渠道",
+        "group": "分组",
+        "key": "密钥",
+        "model": "价格",
+        "log": "日志",
+        "setting": "设置"
     },
-    "form": {
-      "add": "添加",
-      "batchImport": "批量导入",
-      "name": "渠道名称",
-      "type": "渠道类型",
-      "baseUrls": "Base URLs",
-      "baseUrlUrl": "地址",
-      "baseUrlDelay": "延迟(ms)",
-      "advanced": "高级设置",
-      "apiKey": "API Key",
-      "keyId": "ID: {id}",
-      "keyPendingId": "保存后生成 ID",
-      "customHeader": "自定义 Header",
-      "customHeaderKey": "Header Key",
-      "customHeaderValue": "Header Value",
-      "customHeaderAdd": "添加 Header",
-      "channelProxy": "渠道代理",
-      "channelProxyPlaceholder": "可选：仅对该渠道生效（覆盖全局代理）",
-      "paramOverride": "参数覆盖",
-      "paramOverridePlaceholder": "可选：JSON 字符串，用于覆盖请求参数",
-      "model": "模型",
-      "enabled": "启用",
-      "proxy": "使用代理",
-      "modelCustomPlaceholder": "自定义模型名称",
-      "modelAdd": "添加",
-      "modelRefresh": "刷新",
-      "modelRefreshSuccess": "模型列表获取成功",
-      "modelRefreshFailed": "模型列表获取失败",
-      "modelRefreshEmpty": "未获取到模型列表",
-      "modelSelected": "已选模型",
-      "modelNoSelected": "暂未选择模型",
-      "modelClearAll": "清除全部",
-      "typeOpenAIChat": "OpenAI Chat",
-      "typeOpenAIResponse": "OpenAI Response",
-      "typeOpenAIEmbedding": "OpenAI Embedding",
-      "typeAnthropic": "Anthropic",
-      "typeGemini": "Gemini",
-      "typeVolcengine": "火山引擎",
-      "autoSync": "自动同步",
-      "autoGroup": "自动分组",
-      "autoGroupNone": "不自动分组",
-      "autoGroupFuzzy": "模糊匹配",
-      "autoGroupExact": "准确匹配",
-      "autoGroupRegex": "正则匹配",
-      "matchRegex": "匹配正则",
-      "matchRegexPlaceholder": "可选：用于匹配请求模型名称的正则表达式",
-      "enableMultiKeyRetry": "启用多Key重试",
-      "enableMultiKeyRetryDesc": "开启后，当请求失败时自动切换其他Key重试",
-      "retryCount": "重试次数",
-      "retryCountDesc": "请求失败时的最大重试次数",
-      "keyLoadBalanceMode": "Key负载方式",
-      "keyLoadBalanceModeDesc": "选择Key的负载均衡策略",
-      "loadBalanceFailover": "故障转移 (Failover)",
-      "loadBalanceRoundRobin": "轮询 (Round Robin)",
-      "loadBalanceRandom": "随机 (Random)",
-      "keyLoadBalanceModeDescFailover": "默认策略。每次请求优先使用排序最靠前的可用 Key，只有该 Key 请求失败且启用了多 Key 重试时，才会按顺序切换到后续 Key。适合希望主 Key 稳定承载、备用 Key 只在异常时兜底的场景。",
-      "keyLoadBalanceModeDescRoundRobin": "按 Key 的最后使用时间选择最久未使用的可用 Key，请求成功或失败后都会刷新使用时间。适合希望多个 Key 尽量均匀分摊请求的场景；并发请求或同一秒内多次请求时，不保证每次都严格换一个 Key。",
-      "keyLoadBalanceModeDescRandom": "每次请求前随机打乱可用 Key 的候选顺序，单次请求失败后会继续尝试随机顺序中的后续 Key。适合不关心固定顺序、希望用随机方式分散请求的场景。",
-      "autoBanKeyFailures": "自动禁用阈值",
-      "autoBanKeyFailuresDesc": "连续失败超过该次数后自动禁用Key (0表示不禁用)",
-      "autoEnableKey": "自动启用已禁用Key",
-      "autoEnableKeyDesc": "开启后，按策略自动重新启用被系统自动禁用的Key",
-      "autoEnableStrategy": "启用策略",
-      "autoEnableStrategyFixed": "固定延迟",
-      "autoEnableStrategyDaily": "每日定点",
-      "autoEnableStrategyBackoff": "指数退避",
-      "autoEnableStrategyFixedDesc": "Key 被自动禁用满固定时长后自动启用。",
-      "autoEnableStrategyDailyDesc": "每天跨过指定时刻后，自动启用该渠道全部自动禁用 Key（每渠道每天最多一次）。",
-      "autoEnableStrategyBackoffDesc": "延迟随自动禁用次数指数增长：基础延迟 × 2^(次数-1)，封顶上限。",
-      "autoEnableDelay": "固定延迟",
-      "autoEnableDelayDesc": "自动禁用后等待该时长再启用",
-      "autoEnableBaseDelay": "基础延迟",
-      "autoEnableBaseDelayDesc": "首次自动禁用后的延迟，之后按次数指数翻倍",
-      "autoEnableBackoffMax": "退避上限",
-      "autoEnableBackoffMaxDesc": "指数退避的最大延迟",
-      "autoEnableDailyTime": "每日定点时刻",
-      "autoEnableDailyTimeDesc": "每天在该时刻后启用自动禁用 Key，支持 24:00（凌晨零点）",
-      "unitMinute": "分钟",
-      "unitHour": "小时",
-      "unitDay": "天",
-      "remark": "备注",
-      "keyBulkEnable": "启用所有密钥",
-      "keyBulkDisable": "禁用所有密钥",
-      "keyBulkRemove": "移除所有密钥",
-      "keyBulkRemoveDisabled": "移除已禁用的密钥",
-      "keyBulkEnableSuccess": "已启用所有密钥",
-      "keyBulkDisableSuccess": "已禁用所有密钥",
-      "keyBulkRemoveSuccess": "已移除所有密钥",
-      "keyBulkRemoveDisabledSuccess": "已移除所有已禁用的密钥",
-      "keyBulkRemoveConfirmTitle": "确认移除所有密钥",
-      "keyBulkRemoveConfirmDesc": "此操作将移除所有密钥，确定要继续吗？",
-      "keyBulkRemoveDisabledConfirmTitle": "确认移除已禁用的密钥",
-      "keyBulkRemoveDisabledConfirmDesc": "此操作将移除 {count} 个已禁用的密钥，确定要继续吗？",
-      "keyBulkRemoveDisabledNone": "没有已禁用的密钥",
-      "keyExportAll": "导出所有密钥",
-      "keyExportEnabled": "导出已启用的密钥",
-      "keyExportDisabled": "导出已禁用的密钥",
-      "keyExportSuccess": "密钥导出成功",
-      "keyExportEmpty": "没有可导出的密钥",
-      "cancel": "取消",
-      "confirm": "确认"
+    "toolbar": {
+        "popover": {
+            "ariaLabel": "视图选项",
+            "layout": "布局",
+            "sort": "排序",
+            "grid": "网格",
+            "list": "列表",
+            "nameAsc": "名称正序",
+            "nameDesc": "名称倒序",
+            "createdAsc": "时间正序",
+            "createdDesc": "时间倒序",
+            "asc": "升序",
+            "desc": "降序",
+            "filter": {
+                "title": "筛选",
+                "channel": {
+                    "all": "全部渠道",
+                    "enabled": "仅启用",
+                    "disabled": "仅禁用"
+                },
+                "group": {
+                    "all": "全部分组",
+                    "withMembers": "有成员",
+                    "empty": "空分组"
+                },
+                "model": {
+                    "all": "全部模型",
+                    "priced": "仅收费",
+                    "free": "仅免费"
+                }
+            }
+        }
     },
-    "batchImport": {
-      "title": "批量导入 API 密钥",
-      "description": "请输入或粘贴多个 API 密钥，支持逗号、换行符分隔。",
-      "noKeys": "未检测到密钥",
-      "keyCount": "共识别到 {total} 个密钥",
-      "uploadFile": "上传文件",
-      "placeholder": "sk-example1\nsk-example2, sk-example3...",
-      "preview": "预览",
-      "cancel": "取消",
-      "addToForm": "添加到表单"
+    "common": {
+        "copy": {
+            "success": "复制成功",
+            "failed": "复制失败",
+            "noContent": "无可复制内容"
+        }
     },
-    "preset": "服务商预设",
-    "presetPlaceholder": "选择预设一键填充"
-  }
+    "home": {
+        "activity": {
+            "requestCount": "请求次数",
+            "waitTime": "等待时间",
+            "totalToken": "消耗 Token",
+            "totalCost": "消耗费用",
+            "noData": "无数据"
+        },
+        "total": {
+            "requestStats": "请求统计",
+            "totalStats": "全部统计",
+            "inputStats": "输入统计",
+            "outputStats": "输出统计",
+            "requestCount": "请求次数",
+            "timeConsumed": "消耗时间",
+            "totalToken": "消耗 Token",
+            "totalCost": "消耗费用",
+            "inputTokens": "输入 Tokens",
+            "inputCost": "输入费用",
+            "outputTokens": "输出 Tokens",
+            "outputCost": "输出费用"
+        },
+        "chart": {
+            "title": "趋势",
+            "totalRequests": "请求次数",
+            "totalCost": "消费金额",
+            "totalTokens": "Tokens 消耗",
+            "timePeriod": "时间周期",
+            "metricType": {
+                "cost": "金额",
+                "count": "次数",
+                "tokens": "Tokens"
+            },
+            "period": {
+                "today": "今天",
+                "last7Days": "7天",
+                "last30Days": "30天"
+            }
+        },
+        "rank": {
+            "title": "排行榜",
+            "sortByCost": "金额",
+            "sortByCount": "次数",
+            "sortByTokens": "Tokens",
+            "noData": "暂无排行数据",
+            "successRate": "成功率"
+        }
+    },
+    "setting": {
+        "appearance": "外观",
+        "system": "系统",
+        "theme": {
+            "label": "主题",
+            "light": "浅色",
+            "dark": "深色",
+            "system": "跟随系统"
+        },
+        "language": {
+            "label": "语言",
+            "zh_hans": "简体中文",
+            "zh_hant": "繁体中文",
+            "en": "English"
+        },
+        "proxyUrl": {
+            "label": "代理地址",
+            "placeholder": "请输入代理地址"
+        },
+        "statsSaveInterval": {
+            "label": "统计保存周期（分钟）",
+            "placeholder": "请输入周期（分钟）"
+        },
+        "corsAllowOrigins": {
+            "label": "CORS 跨域白名单",
+            "hint": "为空禁止跨域，* 允许所有",
+            "example": "只允许指定域名: https://example.com,https://example2.com"
+        },
+        "circuitBreaker": {
+            "title": "熔断器配置",
+            "threshold": {
+                "label": "熔断触发阈值（连续失败次数）",
+                "placeholder": "请输入阈值"
+            },
+            "cooldown": {
+                "label": "基础冷却时间（秒）",
+                "placeholder": "请输入冷却时间"
+            },
+            "maxCooldown": {
+                "label": "最大冷却时间（秒）",
+                "placeholder": "请输入最大冷却时间"
+            },
+            "reset": {
+                "label": "重置熔断时间",
+                "button": "重置熔断时间",
+                "resetting": "重置中...",
+                "success": "熔断器状态已重置",
+                "failed": "熔断器重置失败"
+            },
+            "hint": "当渠道连续失败达到阈值后触发熔断，冷却时间按指数退避增长，上限为最大冷却时间"
+        },
+        "saved": "已保存",
+        "failover": {
+            "title": "故障转移",
+            "emptyResponseIsFailure": {
+                "label": "空响应视为失败",
+                "hint": "开启后，上游渠道返回空响应时将触发故障转移，切换到其他可用渠道"
+            }
+        },
+        "backup": {
+            "title": "备份 / 恢复",
+            "export": {
+                "title": "导出",
+                "includeLogs": "包含日志",
+                "includeStats": "包含统计",
+                "button": "下载 JSON",
+                "exporting": "导出中...",
+                "success": "开始导出"
+            },
+            "import": {
+                "title": "导入（增量）",
+                "selected": "已选择文件",
+                "button": "导入 JSON",
+                "importing": "导入中...",
+                "noFile": "请先选择 JSON 文件",
+                "success": "导入成功",
+                "failed": "导入失败",
+                "result": "导入结果"
+            }
+        },
+        "apiKey": {
+            "title": "API 密钥",
+            "empty": "暂无 API 密钥",
+            "add": "添加密钥",
+            "loadFailed": "加载失败",
+            "form": {
+                "name": "名称",
+                "maxCost": "最大金额",
+                "maxCostPlaceholder": "请输入金额",
+                "unlimited": "无限制",
+                "expireAt": "过期日期",
+                "selectDate": "选择日期",
+                "neverExpire": "永不过期",
+                "modelAccessType": "模型访问类型",
+                "modelAccess": {
+                    "group": "分组模型",
+                    "all_channel": "全渠道模型"
+                },
+                "modelAccessHint": {
+                    "group": "仅允许查询和请求分组中的模型",
+                    "all_channel": "允许查询和请求分组模型及所有渠道模型"
+                },
+                "supportedModels": "支持的模型",
+                "noModels": "暂无可选模型",
+                "modelsHint": "不选择则为无限制",
+                "enabled": "是否启用",
+                "cancel": "取消",
+                "create": "创建",
+                "save": "保存",
+                "confirm": "确认"
+            },
+            "stats": {
+                "noData": "暂无统计数据",
+                "inputToken": "输入 Token",
+                "outputToken": "输出 Token",
+                "inputCost": "输入费用",
+                "outputCost": "输出费用",
+                "requestSuccess": "成功请求",
+                "requestFailed": "失败请求"
+            },
+            "toast": {
+                "createSuccess": "API 密钥创建成功",
+                "createError": "API 密钥创建失败",
+                "updateSuccess": "API 密钥更新成功",
+                "updateError": "API 密钥更新失败",
+                "deleteSuccess": "API 密钥删除成功",
+                "deleteError": "API 密钥删除失败"
+            }
+        },
+        "llmPrice": {
+            "title": "模型价格",
+            "updateInterval": {
+                "label": "自动更新间隔（小时）",
+                "placeholder": "请输入间隔（小时）"
+            },
+            "manualUpdate": {
+                "label": "手动更新价格",
+                "button": "立即更新",
+                "updating": "更新中..."
+            },
+            "lastUpdate": "上次更新",
+            "neverUpdated": "从未更新",
+            "updateSuccess": "价格更新成功",
+            "updateFailed": "价格更新失败"
+        },
+        "llmSync": {
+            "title": "渠道同步",
+            "syncInterval": {
+                "label": "自动同步间隔（小时）",
+                "placeholder": "请输入间隔（小时）"
+            },
+            "manualSync": {
+                "label": "手动同步渠道",
+                "button": "立即同步",
+                "syncing": "同步中..."
+            },
+            "lastSync": "上次同步",
+            "neverSynced": "从未同步",
+            "syncSuccess": "渠道同步成功",
+            "syncFailed": "渠道同步失败"
+        },
+        "account": {
+            "title": "账户设置",
+            "save": "保存",
+            "saving": "保存中...",
+            "username": {
+                "label": "修改用户名",
+                "placeholder": "请输入新用户名",
+                "empty": "用户名不能为空",
+                "success": "用户名修改成功",
+                "failed": "用户名修改失败"
+            },
+            "password": {
+                "label": "修改密码",
+                "oldPlaceholder": "请输入当前密码",
+                "newPlaceholder": "请输入新密码",
+                "confirmPlaceholder": "请确认新密码",
+                "oldEmpty": "请输入当前密码",
+                "newEmpty": "请输入新密码",
+                "mismatch": "两次输入的密码不一致",
+                "tooShort": "密码长度至少为6位",
+                "change": "修改密码",
+                "success": "密码修改成功",
+                "failed": "密码修改失败"
+            }
+        },
+        "info": {
+            "title": "版本信息",
+            "currentVersion": "当前版本",
+            "latestVersion": "最新版本",
+            "buildTime": "构建时间",
+            "publishedAt": "发布时间",
+            "github": "GitHub 仓库",
+            "unknown": "未知",
+            "versionMismatch": "版本不匹配",
+            "versionMismatchHint": "前端版本 ({frontend}) 与后端版本 ({backend}) 不一致，可能是浏览器缓存问题，请强制刷新页面。",
+            "forceRefresh": "强制刷新",
+            "newVersionAvailable": "发现新版本可用",
+            "newVersionAvailableHint": "请先备份数据，然后更新系统",
+            "updateNow": "立即更新",
+            "updating": "更新中...",
+            "updateSuccess": "更新成功，服务即将重启",
+            "updateFailed": "更新失败"
+        },
+        "log": {
+            "title": "日志设置",
+            "enabled": {
+                "label": "启用历史日志"
+            },
+            "keepPeriod": {
+                "label": "日志保存天数",
+                "placeholder": "请输入天数"
+            },
+            "clear": {
+                "label": "清空历史日志",
+                "hint": "清空后会立刻整库回收磁盘。回收期间整站可能假死数分钟（转发、后台都会卡住）。",
+                "button": "清空",
+                "clearing": "回收中...",
+                "confirmTitle": "确认清空日志？",
+                "confirmDescription": "日志删除后会立刻对整个 SQLite 文件做磁盘回收。回收期间整站可能假死数分钟：转发请求、写日志、改配置都会卡住。请在页面等到完成，不要关闭或重复点击。",
+                "confirm": "确认清空",
+                "cancel": "取消",
+                "vacuumHint": "正在回收磁盘，整站可能假死数分钟，请勿关闭页面"
+            },
+            "clearSuccess": "日志已清空",
+            "clearFailed": "清空失败"
+        },
+        "modelFilter": {
+            "label": "全局模型过滤",
+            "hint": "渠道拉取模型列表时的全局过滤正则，留空表示不过滤",
+            "example": "例如：^(gpt|claude)- 只保留 gpt/claude 开头",
+            "placeholder": "正则表达式，留空不过滤"
+        }
+    },
+    "group": {
+        "toast": {
+            "created": "创建成功",
+            "createFailed": "创建失败",
+            "updated": "更新成功",
+            "updateFailed": "更新失败",
+            "deleted": "删除成功",
+            "autoAddFailed": "自动添加失败"
+        },
+        "create": {
+            "title": "创建分组",
+            "submit": "创建",
+            "submitting": "创建中..."
+        },
+        "card": {
+            "empty": "暂无规则",
+            "models": "模型（{count}）",
+            "loadingModels": "正在展开模型...",
+            "performanceMode": "性能模式：此处已关闭拖拽排序，请进入编辑弹窗进行完整拖拽排序。"
+        },
+        "detail": {
+            "actions": {
+                "edit": "编辑",
+                "cancel": "取消",
+                "save": "保存",
+                "copyName": "复制名称",
+                "delete": "删除",
+                "confirmDelete": "确认删除"
+            }
+        },
+        "form": {
+            "name": "分组名称",
+            "matchRegex": "匹配正则",
+            "matchRegexPlaceholder": "留空则默认按分组名称模糊匹配",
+            "matchRegexInvalid": "正则无效",
+            "firstTokenTimeOut": "首字超时",
+            "firstTokenTimeOutHint": "单位秒，仅流式响应起效，0 表示不限制",
+            "nonStreamTimeOut": "非流式超时",
+            "nonStreamTimeOutHint": "单位秒，仅非流式响应起效，0 表示不限制",
+            "sessionKeepTime": "会话保持",
+            "sessionKeepTimeHint": "单位秒，会话期间保持使用同一渠道，0 表示禁用",
+            "items": "已选模型",
+            "addItem": "添加模型",
+            "autoAdd": "自动添加",
+            "clear": "清空",
+            "selectChannel": "渠道",
+            "selectModel": "模型",
+            "moveToTop": "置顶",
+            "moveToBottom": "置底"
+        },
+        "mode": {
+            "roundRobin": "轮询",
+            "random": "随机",
+            "failover": "故障转移",
+            "weighted": "加权分配"
+        },
+        "empty": "暂无分组，点击左上角按钮创建",
+        "quickCreate": {
+            "title": "快速创建分组",
+            "searchPlaceholder": "搜索模型名称...",
+            "selectAll": "全选",
+            "ungroupedModels": "待选模型（未分组）",
+            "selectedConfig": "已选模型配置",
+            "configHint": "勾选上方模型后，在此配置每个分组的模式和排除字段",
+            "mode": "分组模式",
+            "exclude": "排除字段",
+            "excludePlaceholder": "输入排除词",
+            "excludeAdd": "+ 排除",
+            "regexPreview": "正则预览",
+            "prefix": "前缀",
+            "suffix": "后缀",
+            "batchCreate": "批量创建",
+            "creating": "创建中...",
+            "selectedCount": "已选择 {count} 个模型",
+            "noMatch": "没有匹配的模型",
+            "disabled": "已禁用",
+            "autoRegex": "自动正则",
+            "manualRegexPlaceholder": "输入匹配正则...",
+            "matchCount": "匹配 {count} 个模型",
+            "viewMatches": "查看",
+            "regexSyntaxError": "正则语法错误",
+            "toast": {
+                "createSuccess": "成功创建 {count} 个分组",
+                "createFailed": "批量创建失败",
+                "noneSelected": "请至少选择一个模型"
+            }
+        }
+    },
+    "model": {
+        "create": {
+            "title": "创建模型",
+            "name": "模型名称",
+            "input": "输入价格",
+            "output": "输出价格",
+            "cacheRead": "缓存读取",
+            "cacheWrite": "缓存写入",
+            "submit": "创建",
+            "submitting": "创建中..."
+        },
+        "toast": {
+            "updated": "模型价格已更新",
+            "updateFailed": "更新失败",
+            "deleted": "模型已删除",
+            "deleteFailed": "删除失败"
+        },
+        "card": {
+            "inputCache": "输入/缓存",
+            "outputCache": "输出/缓存",
+            "edit": "编辑",
+            "delete": "删除"
+        },
+        "overlay": {
+            "cancel": "取消",
+            "deleting": "删除中...",
+            "confirmDelete": "确认删除",
+            "input": "输入",
+            "output": "输出",
+            "cacheRead": "缓存读取",
+            "cacheWrite": "缓存写入",
+            "save": "保存"
+        }
+    },
+    "log": {
+        "list": {
+            "noMore": "没有更多日志了"
+        },
+        "card": {
+            "error": "错误",
+            "errorInfo": "错误信息",
+            "firstToken": "首字",
+            "totalTime": "总耗时",
+            "input": "输入",
+            "output": "输出",
+            "cost": "费用",
+            "requestContent": "请求内容",
+            "responseContent": "响应内容",
+            "noRequestContent": "(无请求内容)",
+            "noResponseContent": "(无响应内容)",
+            "firstTokenTime": "首字时间",
+            "tokens": "tokens",
+            "retryDetails": "重试详情",
+            "attempts": "次尝试",
+            "success": "成功",
+            "failed": "失败",
+            "tokenSpeed": "输出速度"
+        },
+        "filter": {
+            "group": "分组",
+            "model": "模型",
+            "retried": "重试",
+            "channel": "渠道",
+            "allGroups": "全部分组",
+            "allModels": "全部模型",
+            "allRetries": "全部重试状态",
+            "retriedYes": "重试过",
+            "retriedNo": "未重试",
+            "allChannels": "全部渠道",
+            "searchPlaceholder": "输入关键字筛选",
+            "noResult": "无匹配项"
+        },
+        "active": {
+            "title": "进行中 ({count})",
+            "waiting": "等待渠道…",
+            "outputChars": "已输出 {count} 字符"
+        }
+    },
+    "channel": {
+        "card": {
+            "requestCount": "请求次数",
+            "totalCost": "总成本",
+            "toast": {
+                "enabled": "渠道已启用",
+                "disabled": "渠道已禁用"
+            }
+        },
+        "modelTest": {
+            "tooltip": "测试渠道模型",
+            "title": "测试渠道模型",
+            "model": "测试模型",
+            "selectModel": "请选择模型",
+            "start": "开始测试",
+            "testingButton": "测试中...",
+            "testing": "正在发起真实模型请求...",
+            "success": "模型 {model} 测试成功，耗时 {duration}ms",
+            "unsupportedType": "当前第一版仅支持 Chat 类渠道测试",
+            "disabledChannel": "渠道未启用，无法发起测试",
+            "noModels": "当前渠道暂无可测试模型",
+            "key": "测试 Key",
+            "selectKey": "请选择 Key",
+            "noKeys": "当前渠道没有可用 Key",
+            "fallback": "允许其他 Key 接力",
+            "fallbackOffHint": "仅测试选中的 Key，失败即失败，便于精准定位问题 Key",
+            "fallbackOnHint": "由渠道按多 Key 重试配置自动选择起点 Key，失败时尝试其他可用 Key",
+            "close": "关闭"
+        },
+        "detail": {
+            "title": {
+                "edit": "编辑渠道",
+                "view": "渠道详情"
+            },
+            "sections": {
+                "requests": "请求详情",
+                "tokens": "Token 使用",
+                "costs": "成本详情",
+                "baseUrls": "Base URLs",
+                "keys": "密钥"
+            },
+            "noBaseUrls": "暂无 Base URL",
+            "noKeys": "暂无密钥",
+            "metrics": {
+                "totalRequests": "总请求",
+                "totalToken": "总 Token",
+                "totalCost": "总成本",
+                "successRequests": "成功请求",
+                "failedRequests": "失败请求",
+                "inputToken": "输入 Token",
+                "outputToken": "输出 Token",
+                "inputCost": "输入成本",
+                "outputCost": "输出成本",
+                "avgWaitTime": "等待时间"
+            },
+            "actions": {
+                "edit": "编辑",
+                "cancel": "取消",
+                "save": "保存",
+                "saving": "保存中...",
+                "delete": "删除",
+                "confirmDelete": "确认删除",
+                "deleting": "删除中..."
+            }
+        },
+        "create": {
+            "dialogTitle": "创建新渠道",
+            "submit": "创建渠道",
+            "submitting": "创建中..."
+        },
+        "form": {
+            "add": "添加",
+            "batchImport": "批量导入",
+            "name": "渠道名称",
+            "type": "渠道类型",
+            "baseUrls": "Base URLs",
+            "baseUrlUrl": "地址",
+            "baseUrlDelay": "延迟(ms)",
+            "advanced": "高级设置",
+            "apiKey": "API Key",
+            "keyId": "ID: {id}",
+            "keyPendingId": "保存后生成 ID",
+            "customHeader": "自定义 Header",
+            "customHeaderKey": "Header Key",
+            "customHeaderValue": "Header Value",
+            "customHeaderAdd": "添加 Header",
+            "channelProxy": "渠道代理",
+            "channelProxyPlaceholder": "可选：仅对该渠道生效（覆盖全局代理）",
+            "paramOverride": "参数覆盖",
+            "paramOverridePlaceholder": "可选：JSON 字符串，用于覆盖请求参数",
+            "model": "模型",
+            "enabled": "启用",
+            "proxy": "使用代理",
+            "modelCustomPlaceholder": "自定义模型名称",
+            "modelAdd": "添加",
+            "modelRefresh": "刷新",
+            "modelRefreshSuccess": "模型列表获取成功",
+            "modelRefreshFailed": "模型列表获取失败",
+            "modelRefreshEmpty": "未获取到模型列表",
+            "modelSelected": "已选模型",
+            "modelNoSelected": "暂未选择模型",
+            "modelClearAll": "清除全部",
+            "typeOpenAIChat": "OpenAI Chat",
+            "typeOpenAIResponse": "OpenAI Response",
+            "typeOpenAIEmbedding": "OpenAI Embedding",
+            "typeAnthropic": "Anthropic",
+            "typeGemini": "Gemini",
+            "typeVolcengine": "火山引擎",
+            "autoSync": "自动同步",
+            "autoGroup": "自动分组",
+            "autoGroupNone": "不自动分组",
+            "autoGroupFuzzy": "模糊匹配",
+            "autoGroupExact": "准确匹配",
+            "autoGroupRegex": "正则匹配",
+            "matchRegex": "匹配正则",
+            "matchRegexPlaceholder": "可选：用于匹配请求模型名称的正则表达式",
+            "enableMultiKeyRetry": "启用多Key重试",
+            "enableMultiKeyRetryDesc": "开启后，当请求失败时自动切换其他Key重试",
+            "retryCount": "重试次数",
+            "retryCountDesc": "请求失败时的最大重试次数",
+            "keyLoadBalanceMode": "Key负载方式",
+            "keyLoadBalanceModeDesc": "选择Key的负载均衡策略",
+            "loadBalanceFailover": "故障转移 (Failover)",
+            "loadBalanceRoundRobin": "轮询 (Round Robin)",
+            "loadBalanceRandom": "随机 (Random)",
+            "keyLoadBalanceModeDescFailover": "默认策略。每次请求优先使用排序最靠前的可用 Key，只有该 Key 请求失败且启用了多 Key 重试时，才会按顺序切换到后续 Key。适合希望主 Key 稳定承载、备用 Key 只在异常时兜底的场景。",
+            "keyLoadBalanceModeDescRoundRobin": "按 Key 的最后使用时间选择最久未使用的可用 Key，请求成功或失败后都会刷新使用时间。适合希望多个 Key 尽量均匀分摊请求的场景；并发请求或同一秒内多次请求时，不保证每次都严格换一个 Key。",
+            "keyLoadBalanceModeDescRandom": "每次请求前随机打乱可用 Key 的候选顺序，单次请求失败后会继续尝试随机顺序中的后续 Key。适合不关心固定顺序、希望用随机方式分散请求的场景。",
+            "autoBanKeyFailures": "自动禁用阈值",
+            "autoBanKeyFailuresDesc": "连续失败超过该次数后自动禁用Key (0表示不禁用)",
+            "autoEnableKey": "自动启用已禁用Key",
+            "autoEnableKeyDesc": "开启后，按策略自动重新启用被系统自动禁用的Key",
+            "autoEnableStrategy": "启用策略",
+            "autoEnableStrategyFixed": "固定延迟",
+            "autoEnableStrategyDaily": "每日定点",
+            "autoEnableStrategyBackoff": "指数退避",
+            "autoEnableStrategyFixedDesc": "Key 被自动禁用满固定时长后自动启用。",
+            "autoEnableStrategyDailyDesc": "每天跨过指定时刻后，自动启用该渠道全部自动禁用 Key（每渠道每天最多一次）。",
+            "autoEnableStrategyBackoffDesc": "延迟随自动禁用次数指数增长：基础延迟 × 2^(次数-1)，封顶上限。",
+            "autoEnableDelay": "固定延迟",
+            "autoEnableDelayDesc": "自动禁用后等待该时长再启用",
+            "autoEnableBaseDelay": "基础延迟",
+            "autoEnableBaseDelayDesc": "首次自动禁用后的延迟，之后按次数指数翻倍",
+            "autoEnableBackoffMax": "退避上限",
+            "autoEnableBackoffMaxDesc": "指数退避的最大延迟",
+            "autoEnableDailyTime": "每日定点时刻",
+            "autoEnableDailyTimeDesc": "每天在该时刻后启用自动禁用 Key，支持 24:00（凌晨零点）",
+            "unitMinute": "分钟",
+            "unitHour": "小时",
+            "unitDay": "天",
+            "remark": "备注",
+            "keyBulkEnable": "启用所有密钥",
+            "keyBulkDisable": "禁用所有密钥",
+            "keyBulkRemove": "移除所有密钥",
+            "keyBulkRemoveDisabled": "移除已禁用的密钥",
+            "keyBulkEnableSuccess": "已启用所有密钥",
+            "keyBulkDisableSuccess": "已禁用所有密钥",
+            "keyBulkRemoveSuccess": "已移除所有密钥",
+            "keyBulkRemoveDisabledSuccess": "已移除所有已禁用的密钥",
+            "keyBulkRemoveConfirmTitle": "确认移除所有密钥",
+            "keyBulkRemoveConfirmDesc": "此操作将移除所有密钥，确定要继续吗？",
+            "keyBulkRemoveDisabledConfirmTitle": "确认移除已禁用的密钥",
+            "keyBulkRemoveDisabledConfirmDesc": "此操作将移除 {count} 个已禁用的密钥，确定要继续吗？",
+            "keyBulkRemoveDisabledNone": "没有已禁用的密钥",
+            "keyExportAll": "导出所有密钥",
+            "keyExportEnabled": "导出已启用的密钥",
+            "keyExportDisabled": "导出已禁用的密钥",
+            "keyExportSuccess": "密钥导出成功",
+            "keyExportEmpty": "没有可导出的密钥",
+            "cancel": "取消",
+            "confirm": "确认"
+        },
+        "batchImport": {
+            "title": "批量导入 API 密钥",
+            "description": "请输入或粘贴多个 API 密钥，支持逗号、换行符分隔。",
+            "noKeys": "未检测到密钥",
+            "keyCount": "共识别到 {total} 个密钥",
+            "uploadFile": "上传文件",
+            "placeholder": "sk-example1\nsk-example2, sk-example3...",
+            "preview": "预览",
+            "cancel": "取消",
+            "addToForm": "添加到表单"
+        },
+        "preset": "服务商预设",
+        "presetPlaceholder": "选择预设一键填充"
+    }
 }
