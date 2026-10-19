@@ -9,6 +9,7 @@ import (
 
 	"github.com/bestruirui/octopus/internal/model"
 	"github.com/bestruirui/octopus/internal/op"
+	"github.com/bestruirui/octopus/internal/relay"
 	"github.com/bestruirui/octopus/internal/server/middleware"
 	"github.com/bestruirui/octopus/internal/server/resp"
 	"github.com/bestruirui/octopus/internal/server/router"
@@ -29,6 +30,10 @@ func init() {
 		AddRoute(
 			router.NewRoute("/stream-token", http.MethodGet).
 				Handle(getStreamToken),
+		).
+		AddRoute(
+			router.NewRoute("/active", http.MethodGet).
+				Handle(listActiveRequests),
 		)
 
 	router.NewGroupRouter("/api/v1/log").
@@ -169,4 +174,9 @@ func parseRelayLogFilter(c *gin.Context) (*model.RelayLogListFilter, error) {
 	}
 
 	return filter, nil
+}
+
+// listActiveRequests 返回当前进行中的转发请求（可视化用）。
+func listActiveRequests(c *gin.Context) {
+	resp.Success(c, relay.ListActive())
 }

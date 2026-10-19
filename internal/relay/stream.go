@@ -113,11 +113,16 @@ func (ra *relayAttempt) handleStreamResponse(ctx context.Context, hcReq *httpcli
 		if len(pendingChunks) == 0 {
 			return
 		}
+		var n int64
 		for _, p := range pendingChunks {
-			_, _ = ra.c.Writer.Write(p)
+			m, _ := ra.c.Writer.Write(p)
+			n += int64(m)
 		}
 		pendingChunks = nil
 		ra.c.Writer.Flush()
+		if ra.activeID != 0 {
+			AddActiveOutput(ra.activeID, n)
+		}
 	}
 
 	for {
@@ -176,8 +181,11 @@ func (ra *relayAttempt) handleStreamResponse(ctx context.Context, hcReq *httpcli
 		}
 
 		flushPending()
-		_, _ = ra.c.Writer.Write(frame)
+		n, _ := ra.c.Writer.Write(frame)
 		ra.c.Writer.Flush()
+		if ra.activeID != 0 {
+			AddActiveOutput(ra.activeID, int64(n))
+		}
 	}
 }
 

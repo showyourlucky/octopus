@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useLogs } from '@/api/endpoints/log';
+import { useActiveRequests, type ActiveRequest } from '@/api/endpoints/log';
 import { useGroupList } from '@/api/endpoints/group';
 import { useChannelList } from '@/api/endpoints/channel';
 import { useModelList } from '@/api/endpoints/model';
@@ -18,6 +18,59 @@ type FilterOption = {
     value: string;
     label: string;
 };
+
+/**
+ * 进行中请求区域：展示当前正在转发的请求（模型、渠道、耗时、已输出字符数），3 秒轮询。
+ */
+function ActiveRequestsSection() {
+    const { data: active = [], isLoading } = useActiveRequests();
+    const t = useTranslations('log');
+
+    if (isLoading || active.length === 0) return null;
+
+    return (
+        <div className="rounded-2xl border border-primary/30 bg-primary/5 p-3">
+            <div className="mb-2 flex items-center gap-2 text-sm font-medium">
+                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                {t('active.title', { count: active.length })}
+            </div>
+            <div className="space-y-1.5">
+                {active.map((r) => (
+                    <div key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-background/60 px-3 py-2 text-xs">
+                        <span className="font-medium">{r.model}</span>
+                        <span className="text-muted-foreground">{r.group_name}</span>
+                        {r.channel_name && (
+                            <span className="text-muted-foreground">
+                                {r.channel_name}{r.target_model ? ` → ${r.target_model}` : ''}
+                            </span>
+                        )}
+                        {!r.channel_name && (
+                            <span className="text-muted-foreground">{t('active.waiting')}</span>
+                        )}
+                        <span className="text-muted-foreground">
+                            {r.elapsed_seconds.toFixed(1)}s
+                        </span>
+                        {r.streaming && r.output_chars > 0 && (
+                            <span className="text-muted-foreground">
+                                {t('active.outputChars', { count: r.output_chars })}
+                            </span>
+                        )}
+                        {r.streaming && (
+                            <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] text-primary">
+                                stream
+                            </span>
+                        )}
+                        {r.api_key_name && (
+                            <span className="ml-auto truncate text-muted-foreground" title={r.api_key_name}>
+                                {r.api_key_name}
+                            </span>
+                        )}
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
 
 function SearchableFilterSelect({
     value,
@@ -253,6 +306,8 @@ export function Log() {
                     emptyText={t('filter.noResult')}
                 />
             </div>
+
+            <ActiveRequestsSection />
 
             {logs.map((log) => (
                 <LogCard key={`log-${log.id}`} log={log} />

@@ -1,5 +1,5 @@
 import type { InfiniteData } from '@tanstack/react-query';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, API_BASE_URL } from '../client';
 import { logger } from '@/lib/logger';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -307,4 +307,35 @@ export function useLogs(options: { pageSize?: number; filters?: LogFilters } = {
         loadMore,
         clear,
     };
+}
+
+/**
+ * 进行中的请求
+ */
+export interface ActiveRequest {
+    id: number;
+    model: string;
+    group_id: number;
+    group_name: string;
+    api_key_name: string;
+    channel_name: string;
+    target_model: string;
+    streaming: boolean;
+    started_at: string;
+    elapsed_seconds: number;
+    output_chars: number;
+}
+
+/**
+ * 进行中请求列表 Hook（3 秒轮询）
+ */
+export function useActiveRequests() {
+    return useQuery<ActiveRequest[]>({
+        queryKey: ['logs', 'active'],
+        queryFn: async () => {
+            const res = await apiClient.get('/api/v1/log/active');
+            return (res.data?.data ?? []) as ActiveRequest[];
+        },
+        refetchInterval: 3000,
+    });
 }

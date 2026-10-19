@@ -74,6 +74,11 @@ func Handler(inboundType InboundType, c *gin.Context) {
 		iter:        iter,
 	}
 
+	// 登记进行中请求（可视化用），结束时注销。
+	isStream := llmReq.Stream != nil && *llmReq.Stream
+	req.activeID = RegisterActive(requestModel, group.ID, group.Name, apiKey.Name, isStream)
+	defer UnregisterActive(req.activeID)
+
 	result := executeRelay(req)
 	if result.Success || result.Written || result.Err == context.Canceled {
 		return
@@ -196,6 +201,11 @@ func executeRelay(req *relayRequest) attemptResult {
 				usedKey:              usedKey,
 				firstTokenTimeOutSec: group.FirstTokenTimeOut,
 				nonStreamTimeOutSec:  group.NonStreamTimeOut,
+			}
+
+			// 更新可视化：当前尝试的渠道与上游模型
+			if req.activeID != 0 {
+				UpdateActiveTarget(req.activeID, channel.Name, item.ModelName)
 			}
 
 			result := ra.attempt()
