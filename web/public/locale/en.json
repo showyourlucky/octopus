@@ -721,6 +721,8 @@
       "preview": "Preview",
       "cancel": "Cancel",
       "addToForm": "Add to Form"
-    }
+    },
+    "preset": "Provider Preset",
+    "presetPlaceholder": "Pick a preset to autofill"
   }
 }

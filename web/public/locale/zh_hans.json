@@ -721,6 +721,8 @@
       "preview": "预览",
       "cancel": "取消",
       "addToForm": "添加到表单"
-    }
+    },
+    "preset": "服务商预设",
+    "presetPlaceholder": "选择预设一键填充"
   }
 }

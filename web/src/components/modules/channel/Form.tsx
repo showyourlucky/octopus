@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/components/common/Toast';
 import { useTranslations } from 'next-intl';
+import { CHANNEL_PRESETS } from '@/lib/channel-presets';
 import { useEffect, useRef, useState } from 'react';
 import { RefreshCw, X, Plus, ChevronLeft, ChevronRight, MoreVertical, Download } from 'lucide-react';
 import {
@@ -508,6 +509,33 @@ export function ChannelForm({
                         onChange={(event) => onFormDataChange({ ...formData, name: event.target.value })}
                         required
                     />
+                </div>
+
+                <div className="space-y-2">
+                    <label htmlFor={`${idPrefix}-preset`} className="text-sm font-medium text-card-foreground">
+                        {t('preset')}
+                    </label>
+                    <Select
+                        onValueChange={(value) => {
+                            const preset = CHANNEL_PRESETS.find((p) => p.id === value);
+                            if (!preset) return;
+                            const nextBaseUrls = formData.base_urls && formData.base_urls.length > 0
+                                ? [{ ...formData.base_urls[0], url: preset.base_url }, ...formData.base_urls.slice(1)]
+                                : [{ url: preset.base_url, delay: 0 }];
+                            onFormDataChange({ ...formData, type: preset.type, base_urls: nextBaseUrls });
+                        }}
+                    >
+                        <SelectTrigger id={`${idPrefix}-preset`} className="rounded-xl w-full border border-border px-4 py-2 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                            <SelectValue placeholder={t('presetPlaceholder')} />
+                        </SelectTrigger>
+                        <SelectContent className='rounded-xl max-h-72'>
+                            {CHANNEL_PRESETS.map((preset) => (
+                                <SelectItem key={preset.id} className='rounded-xl' value={preset.id}>
+                                    {preset.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                 </div>
 
                 <div className="space-y-2">
