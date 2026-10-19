@@ -41,6 +41,14 @@ function formatDuration(ms: number): string {
     return `${(ms / 1000).toFixed(2)}s`;
 }
 
+/** 输出速度（token/s）：用输出 token 数除以输出阶段耗时（总耗时 - 首字时间）。 */
+function formatTokenSpeed(log: { output_tokens: number; use_time: number; ftut: number }): string | null {
+    const outputMs = log.use_time - log.ftut;
+    if (log.output_tokens <= 0 || outputMs <= 0) return null;
+    const speed = (log.output_tokens / outputMs) * 1000;
+    return speed >= 100 ? speed.toFixed(0) : speed.toFixed(1);
+}
+
 // 统一生成渠道 Key 诊断标签，保证没有备注时也能通过 key_id 定位具体 Key。
 function getAttemptKeyLabel(attempt: ChannelAttempt): string {
     const remark = attempt.channel_key_remark?.trim() ?? '';
@@ -280,6 +288,12 @@ export function LogCard({ log }: { log: RelayLog }) {
                                     <Cpu className="size-3.5 shrink-0 text-blue-500" />
                                     <span>{t('totalTime')} {formatDuration(log.use_time)}</span>
                                 </div>
+                                {formatTokenSpeed(log) && (
+                                    <div className="flex items-center gap-1.5">
+                                        <ArrowUpFromLine className="size-3.5 shrink-0 text-purple-500" />
+                                        <span>{t('tokenSpeed')} {formatTokenSpeed(log)} tok/s</span>
+                                    </div>
+                                )}
                                 <div className="flex items-center gap-1.5">
                                     <ArrowDownToLine className="size-3.5 shrink-0 text-green-500" />
                                     <span>{t('input')} {log.input_tokens.toLocaleString()}</span>
@@ -509,6 +523,12 @@ export function LogCard({ log }: { log: RelayLog }) {
                                 <Cpu className="size-3.5 text-blue-500" />
                                 <span>{t('totalTime')}: {formatDuration(log.use_time)}</span>
                             </div>
+                            {formatTokenSpeed(log) && (
+                                <div className="flex items-center gap-1.5">
+                                    <ArrowUpFromLine className="size-3.5 text-purple-500" />
+                                    <span>{t('tokenSpeed')}: {formatTokenSpeed(log)} tok/s</span>
+                                </div>
+                            )}
                             <div className="flex items-center gap-1.5">
                                 <DollarSign className="size-3.5 text-emerald-500" />
                                 <span className="font-medium text-emerald-600 dark:text-emerald-400">

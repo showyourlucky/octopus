@@ -517,7 +517,8 @@
       "retryDetails": "重试详情",
       "attempts": "次尝试",
       "success": "成功",
-      "failed": "失败"
+      "failed": "失败",
+      "tokenSpeed": "输出速度"
     },
     "filter": {
       "group": "分组",

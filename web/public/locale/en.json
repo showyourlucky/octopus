@@ -517,7 +517,8 @@
       "retryDetails": "Retry Details",
       "attempts": "attempts",
       "success": "Success",
-      "failed": "Failed"
+      "failed": "Failed",
+      "tokenSpeed": "Output Speed"
     },
     "filter": {
       "group": "Group",
