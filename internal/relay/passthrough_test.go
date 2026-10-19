@@ -1,0 +1,117 @@
+package relay
+
+import (
+	"testing"
+
+	dbmodel "github.com/bestruirui/octopus/internal/model"
+	"github.com/looplj/axonhub/llm/httpclient"
+	"github.com/tidwall/gjson"
+)
+
+func TestCanPassthrough(t *testing.T) {
+	cases := []struct {
+		inbound  InboundType
+		outbound dbmodel.OutboundType
+		want     bool
+	}{
+		{InboundTypeOpenAIChat, dbmodel.OutboundTypeOpenAIChat, true},
+		{InboundTypeOpenAIChat, dbmodel.OutboundTypeAnthropic, false},
+		{InboundTypeOpenAIResponse, dbmodel.OutboundTypeOpenAIResponse, true},
+		{InboundTypeAnthropic, dbmodel.OutboundTypeAnthropic, true},
+		{InboundTypeAnthropic, dbmodel.OutboundTypeOpenAIChat, false},
+		{InboundTypeOpenAIEmbedding, dbmodel.OutboundTypeOpenAIEmbedding, true},
+		{InboundTypeOpenAIChat, dbmodel.OutboundTypeVolcengine, false},
+	}
+	for _, c := range cases {
+		if got := canPassthrough(c.inbound, c.outbound); got != c.want {
+			t.Errorf("canPassthrough(%d, %d) = %v, want %v", c.inbound, c.outbound, got, c.want)
+		}
+	}
+}
+
+func TestBuildPassthroughBody(t *testing.T) {
+	raw := []byte(`{"model":"client-model","messages":[{"role":"user","content":"hi"}],"stream":true}`)
+
+	// 非流式：只替换 model
+	body, err := buildPassthroughBody(raw, "upstream-model", false, InboundTypeOpenAIChat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := gjsonGet(body, "model"); got != "upstream-model" {
+		t.Errorf("model = %q, want upstream-model", got)
+	}
+	if has := gjsonHas(body, "stream_options"); has {
+		t.Errorf("non-stream should not have stream_options")
+	}
+
+	// 流式：替换 model + 注入 include_usage
+	body, err = buildPassthroughBody(raw, "upstream-model", true, InboundTypeOpenAIChat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := gjsonGet(body, "stream_options.include_usage"); got != "true" {
+		t.Errorf("stream_options.include_usage = %q, want true", got)
+	}
+
+	// Anthropic 流式：不注入 include_usage
+	body, err = buildPassthroughBody(raw, "upstream-model", true, InboundTypeAnthropic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if has := gjsonHas(body, "stream_options"); has {
+		t.Errorf("anthropic should not have stream_options")
+	}
+}
+
+func TestHasRawEventContent(t *testing.T) {
+	chat := InboundTypeOpenAIChat
+	// 有 content 的事件
+	ev := &httpclient.StreamEvent{Data: []byte(`{"choices":[{"delta":{"content":"hi"}}]}`)}
+	if !hasRawEventContent(chat, ev) {
+		t.Errorf("content event should have content")
+	}
+	// 纯 role 事件（启动事件）
+	ev = &httpclient.StreamEvent{Data: []byte(`{"choices":[{"delta":{"role":"assistant"}}]}`)}
+	if hasRawEventContent(chat, ev) {
+		t.Errorf("role-only event should not have content")
+	}
+	// [DONE]
+	ev = &httpclient.StreamEvent{Data: []byte("[DONE]")}
+	if hasRawEventContent(chat, ev) {
+		t.Errorf("[DONE] should not have content")
+	}
+	// tool_calls 算有效内容
+	ev = &httpclient.StreamEvent{Data: []byte(`{"choices":[{"delta":{"tool_calls":[{"id":"1"}]}}]}`)}
+	if !hasRawEventContent(chat, ev) {
+		t.Errorf("tool_calls event should have content")
+	}
+}
+
+func TestExtractUsage(t *testing.T) {
+	// OpenAI 非流式
+	data := []byte(`{"usage":{"prompt_tokens":10,"completion_tokens":20,"total_tokens":30}}`)
+	u := extractUsage(InboundTypeOpenAIChat, data)
+	if u == nil || u.PromptTokens != 10 || u.CompletionTokens != 20 || u.TotalTokens != 30 {
+		t.Errorf("openai usage = %+v", u)
+	}
+	// Anthropic 非流式
+	data = []byte(`{"usage":{"input_tokens":5,"output_tokens":15}}`)
+	u = extractUsage(InboundTypeAnthropic, data)
+	if u == nil || u.PromptTokens != 5 || u.CompletionTokens != 15 {
+		t.Errorf("anthropic usage = %+v", u)
+	}
+	// 无用量
+	u = extractUsage(InboundTypeOpenAIChat, []byte(`{"id":"x"}`))
+	if u != nil {
+		t.Errorf("should return nil for no usage, got %+v", u)
+	}
+}
+
+// gjsonGet/gjsonHas 轻量封装（测试用）
+func gjsonGet(data []byte, path string) string {
+	return gjson.GetBytes(data, path).String()
+}
+
+func gjsonHas(data []byte, path string) bool {
+	return gjson.GetBytes(data, path).Exists()
+}

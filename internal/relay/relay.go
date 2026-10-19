@@ -26,7 +26,7 @@ import (
 // Handler 处理入站请求并转发到上游服务
 func Handler(inboundType InboundType, c *gin.Context) {
 	// 解析请求
-	llmReq, inAdapter, err := parseRequest(inboundType, c)
+	llmReq, inAdapter, rawBody, err := parseRequest(inboundType, c)
 	if err != nil {
 		return
 	}
@@ -65,8 +65,10 @@ func Handler(inboundType InboundType, c *gin.Context) {
 	// 请求级上下文
 	req := &relayRequest{
 		c:           c,
+		inboundType: inboundType,
 		inAdapter:   inAdapter,
 		llmRequest:  llmReq,
+		rawBody:     rawBody,
 		metrics:     metrics,
 		apiKeyID:    apiKeyID,
 		requestModel: requestModel,
@@ -309,37 +311,41 @@ func (ra *relayAttempt) attempt() attemptResult {
 	}
 }
 
-// parseRequest 解析并验证入站请求，返回 axonhub 统一模型。
-func parseRequest(inboundType InboundType, c *gin.Context) (*llm.Request, transformer.Inbound, error) {
+// parseRequest 解析并验证入站请求，返回 axonhub 统一模型、inbound transformer 与原始请求体。
+func parseRequest(inboundType InboundType, c *gin.Context) (*llm.Request, transformer.Inbound, []byte, error) {
 	body, err := readBody(c)
 	if err != nil {
 		resp.Error(c, http.StatusInternalServerError, err.Error())
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
 	inAdapter := getInbound(inboundType)
 	if inAdapter == nil {
 		resp.Error(c, http.StatusBadRequest, fmt.Sprintf("unsupported inbound type: %d", inboundType))
-		return nil, nil, fmt.Errorf("unsupported inbound type: %d", inboundType)
+		return nil, nil, nil, fmt.Errorf("unsupported inbound type: %d", inboundType)
 	}
 	llmReq, err := inAdapter.TransformRequest(c.Request.Context(), toHTTPClientRequest(c, body))
 	if err != nil {
 		// 入站请求体解析失败属于调用方错误（例如字段类型不符合协议），返回 400 而非 500，
 		// 避免把客户端问题误报成服务端内部错误，干扰排障。
 		resp.Error(c, http.StatusBadRequest, err.Error())
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
 	if err := validateLLMRequest(llmReq); err != nil {
 		resp.Error(c, http.StatusBadRequest, err.Error())
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
-	return llmReq, inAdapter, nil
+	return llmReq, inAdapter, body, nil
 }
 
 // forward 转发请求到上游服务
 func (ra *relayAttempt) forward() (int, error) {
+	// 同协议透传：跳过统一模型的两次转换，直接转发原始请求体。
+	if canPassthrough(ra.inboundType, ra.channel.Type) {
+		return ra.forwardPassthrough()
+	}
 	ctx := ra.c.Request.Context()
 	llmReq := ra.llmRequest
 	isStream := llmReq.Stream != nil && *llmReq.Stream
@@ -360,25 +366,7 @@ func (ra *relayAttempt) forward() (int, error) {
 	applyQueryPassthrough(ra.channel.Type, hcReq, ra.c.Request.URL.Query())
 
 	// 应用 ParamOverride 到请求体（JSON 合并，行为与旧版一致）
-	if ra.channel.ParamOverride != nil && *ra.channel.ParamOverride != "" {
-		body := hcReq.Body
-		var bodyMap map[string]any
-		if err := json.Unmarshal(body, &bodyMap); err != nil {
-			log.Warnf("failed to unmarshal request body: %v, skipping param_override", err)
-		} else {
-			var override map[string]any
-			if err := json.Unmarshal([]byte(*ra.channel.ParamOverride), &override); err != nil {
-				log.Warnf("failed to unmarshal param_override: %v, skipping", err)
-			} else {
-				maps.Copy(bodyMap, override)
-				if modifiedBody, err := json.Marshal(bodyMap); err != nil {
-					log.Warnf("failed to marshal modified body: %v, skipping param_override", err)
-				} else {
-					hcReq.Body = modifiedBody
-				}
-			}
-		}
-	}
+	ra.applyParamOverride(hcReq)
 
 	// 复制请求头：客户端透传头 + 渠道自定义头
 	ra.copyHeaders(hcReq)
@@ -420,6 +408,30 @@ func (ra *relayAttempt) copyHeaders(hcReq *httpclient.Request) {
 		for _, header := range ra.channel.CustomHeader {
 			hcReq.Headers.Set(header.HeaderKey, header.HeaderValue)
 		}
+	}
+}
+
+// applyParamOverride 把渠道 ParamOverride 合并到出站请求体（JSON 合并，行为与旧版一致）。
+func (ra *relayAttempt) applyParamOverride(hcReq *httpclient.Request) {
+	if ra.channel.ParamOverride == nil || *ra.channel.ParamOverride == "" {
+		return
+	}
+	body := hcReq.Body
+	var bodyMap map[string]any
+	if err := json.Unmarshal(body, &bodyMap); err != nil {
+		log.Warnf("failed to unmarshal request body: %v, skipping param_override", err)
+		return
+	}
+	var override map[string]any
+	if err := json.Unmarshal([]byte(*ra.channel.ParamOverride), &override); err != nil {
+		log.Warnf("failed to unmarshal param_override: %v, skipping", err)
+		return
+	}
+	maps.Copy(bodyMap, override)
+	if modifiedBody, err := json.Marshal(bodyMap); err != nil {
+		log.Warnf("failed to marshal modified body: %v, skipping param_override", err)
+	} else {
+		hcReq.Body = modifiedBody
 	}
 }
 

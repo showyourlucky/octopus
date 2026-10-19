@@ -71,8 +71,10 @@ var hopByHopHeaders = map[string]bool{
 
 type relayRequest struct {
 	c               *gin.Context
+	inboundType     InboundType
 	inAdapter       transformer.Inbound
 	llmRequest      *llm.Request
+	rawBody         []byte // 客户端原始请求体（透传模式用）
 	metrics         *RelayMetrics
 	apiKeyID        int
 	requestModel    string
