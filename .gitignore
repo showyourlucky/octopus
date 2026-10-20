@@ -15,3 +15,11 @@ octopus_debug.exe
 .codex/*
 .trellis/*
 AGENTS.md
+# >>> Comet managed project state >>>
+!/.comet/
+/.comet/*
+!/.comet/config.yaml
+# <<< Comet managed project state <<<
+.stfolder/
+delete/
+tmp/
