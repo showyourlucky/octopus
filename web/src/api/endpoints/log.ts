@@ -333,8 +333,9 @@ export function useActiveRequests() {
     return useQuery<ActiveRequest[]>({
         queryKey: ['logs', 'active'],
         queryFn: async () => {
-            const res = await apiClient.get('/api/v1/log/active');
-            return (res.data?.data ?? []) as ActiveRequest[];
+            // apiClient 已在 handleResponse 中解包标准 ApiResponse，这里拿到的就是列表本身
+            const list = await apiClient.get<ActiveRequest[] | null>('/api/v1/log/active');
+            return list ?? [];
         },
         refetchInterval: 3000,
     });

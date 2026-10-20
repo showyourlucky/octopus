@@ -366,6 +366,12 @@
             },
             "clearSuccess": "日誌已清空",
             "clearFailed": "清空失敗"
+        },
+        "modelFilter": {
+            "label": "全域模型過濾",
+            "hint": "供應源拉取模型清單時的全域過濾正規表達式，留空表示不過濾",
+            "example": "例如：^(gpt|claude)- 只保留 gpt/claude 開頭",
+            "placeholder": "正規表達式，留空不過濾"
         }
     },
     "group": {
@@ -511,7 +517,8 @@
             "retryDetails": "重試詳情",
             "attempts": "次嘗試",
             "success": "成功",
-            "failed": "失敗"
+            "failed": "失敗",
+            "tokenSpeed": "輸出速度"
         },
         "filter": {
             "group": "分組",
@@ -526,6 +533,11 @@
             "allChannels": "全部供應源",
             "searchPlaceholder": "輸入關鍵字篩選",
             "noResult": "無匹配項"
+        },
+        "active": {
+            "title": "進行中 ({count})",
+            "waiting": "等待供應源…",
+            "outputChars": "已輸出 {count} 字元"
         }
     },
     "channel": {
@@ -710,6 +722,8 @@
             "preview": "預覽",
             "cancel": "取消",
             "addToForm": "新增到表單"
-        }
+        },
+        "preset": "供應商預設",
+        "presetPlaceholder": "選擇預設一鍵填充"
     }
 }
