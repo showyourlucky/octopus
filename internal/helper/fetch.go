@@ -3,10 +3,12 @@ package helper
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 
 	"github.com/bestruirui/octopus/internal/model"
+	"github.com/bestruirui/octopus/internal/op"
 	"github.com/dlclark/regexp2"
 )
 
@@ -45,6 +47,29 @@ func FetchModels(ctx context.Context, request model.Channel) ([]string, error) {
 		return matchModel, nil
 	}
 	return fetchModel, nil
+}
+
+// ApplyGlobalModelFilter 应用设置页维护的全局模型过滤正则。
+func ApplyGlobalModelFilter(models []string) ([]string, error) {
+	globalFilter, _ := op.SettingGetString(model.SettingKeyModelFilter)
+	if globalFilter == "" {
+		return models, nil
+	}
+	re, err := regexp2.Compile(globalFilter, regexp2.ECMAScript)
+	if err != nil {
+		return nil, fmt.Errorf("invalid model_filter: %w", err)
+	}
+	out := make([]string, 0, len(models))
+	for _, name := range models {
+		matched, err := re.MatchString(name)
+		if err != nil {
+			return nil, fmt.Errorf("model_filter match error: %w", err)
+		}
+		if matched {
+			out = append(out, name)
+		}
+	}
+	return out, nil
 }
 
 // refer: https://platform.openai.com/docs/api-reference/models/list

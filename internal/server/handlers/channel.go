@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -14,7 +13,6 @@ import (
 	"github.com/bestruirui/octopus/internal/relay"
 	"github.com/bestruirui/octopus/internal/server/middleware"
 	"github.com/bestruirui/octopus/internal/server/resp"
-	"github.com/dlclark/regexp2"
 	"github.com/bestruirui/octopus/internal/server/router"
 	"github.com/bestruirui/octopus/internal/task"
 	"github.com/gin-gonic/gin"
@@ -178,25 +176,7 @@ func fetchModel(c *gin.Context) {
 
 // applyGlobalModelFilter 用 model_filter 设置过滤模型列表。
 func applyGlobalModelFilter(models []string) ([]string, error) {
-	globalFilter, _ := op.SettingGetString(model.SettingKeyModelFilter)
-	if globalFilter == "" {
-		return models, nil
-	}
-	re, err := regexp2.Compile(globalFilter, regexp2.ECMAScript)
-	if err != nil {
-		return nil, fmt.Errorf("invalid model_filter: %w", err)
-	}
-	out := make([]string, 0, len(models))
-	for _, name := range models {
-		matched, err := re.MatchString(name)
-		if err != nil {
-			return nil, fmt.Errorf("model_filter match error: %w", err)
-		}
-		if matched {
-			out = append(out, name)
-		}
-	}
-	return out, nil
+	return helper.ApplyGlobalModelFilter(models)
 }
 
 func testChannelModel(c *gin.Context) {

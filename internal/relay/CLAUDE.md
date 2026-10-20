@@ -26,6 +26,11 @@
 - 测试请求的日志 `request_api_key_name` 固定为 `渠道测试`，并且不能调用 `StatsAPIKeyUpdate`，避免计入设置页平台 API Key 统计。
 - 测试请求会计入总统计、渠道统计、日志、熔断和自动禁用 Key；这是设计行为，不要改成无副作用探测。
 - 管理端测试响应只返回测试摘要，不能把上游原始响应直接写给前端接口；relay 中使用 `suppressResponse` 控制这一点。
+- 透传流式 usage 必须合并多个事件，Anthropic 的 `message_delta` 不能覆盖此前输入 token；OpenAI Responses 使用 `input_tokens`/`output_tokens`。
+- Anthropic `PromptTokens` 已包含缓存写入 token，计费时必须先扣除缓存读取和写入部分再按普通输入价格计算。
+- Anthropic 的 usage 可能位于顶层 `usage` 或 `message.usage`，两处必须读取相同的缓存字段。
+- 渠道测试请求体必须使用 JSON 编码器构造，不能把模型名直接拼进 JSON 字符串。
+- Embedding 请求使用 `req.Embedding`，不要求 `Messages` 非空；聊天类请求仍必须包含消息。
 - `ProbeChannelModel(c, channel, model, keyID *int)` 第四个参数用于锁定单 Key 精确测试。非 nil 时通过 `relayRequest.forceKeyID` 传到 `executeRelay`，由 relay 在 `GetCandidateKeys` 之后过滤候选并强制 `maxAttempts = 1`，绕过渠道 `EnableMultiKeyRetry` 的跨 Key 重试。**不要尝试在 handler 层通过修改 `channel.Keys` 实现锁定**——`executeRelay` 会用 `op.ChannelGet(item.ChannelID, ...)` 从缓存重新加载完整 channel，handler 的修改会被静默覆盖（这是一个已踩过的坑）。
 
 ## 渠道 Key 自动启用

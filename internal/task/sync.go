@@ -51,7 +51,12 @@ func SyncModelsTask() {
 			continue
 		}
 		oldModels := xstrings.SplitTrimCompact(",", channel.Model)
-		newModels := xstrings.TrimCompact(fetchModels)
+		filteredModels, err := helper.ApplyGlobalModelFilter(fetchModels)
+		if err != nil {
+			log.Warnf("模型过滤失败，跳过渠道 %s 同步: %v", channel.Name, err)
+			continue
+		}
+		newModels := xstrings.TrimCompact(filteredModels)
 
 		// 合并 custom_model 中的模型，避免覆盖用户手动添加的模型
 		customModels := xstrings.SplitTrimCompact(",", channel.CustomModel)

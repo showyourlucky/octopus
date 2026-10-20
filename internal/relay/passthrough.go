@@ -113,7 +113,9 @@ func (ra *relayAttempt) handlePassthroughResponse(hcResp *httpclient.Response) e
 	if contentType == "" {
 		contentType = "application/json"
 	}
-	ra.c.Data(hcResp.StatusCode, contentType, hcResp.Body)
+	if !ra.suppressResponse {
+		ra.c.Data(hcResp.StatusCode, contentType, hcResp.Body)
+	}
 
 	if usage := extractUsage(ra.inboundType, hcResp.Body); usage != nil {
 		ra.metrics.SetLLMResponse(&llm.Response{Usage: usage}, ra.llmRequest.Model)
@@ -163,11 +165,15 @@ func (ra *relayAttempt) handlePassthroughStream(ctx context.Context, hcReq *http
 		}
 		var n int64
 		for _, p := range pendingChunks {
-			m, _ := ra.c.Writer.Write(p)
-			n += int64(m)
+			if !ra.suppressResponse {
+				m, _ := ra.c.Writer.Write(p)
+				n += int64(m)
+			}
 		}
 		pendingChunks = nil
-		ra.c.Writer.Flush()
+		if !ra.suppressResponse {
+			ra.c.Writer.Flush()
+		}
 		if ra.activeID != 0 {
 			AddActiveOutput(ra.activeID, n)
 		}
@@ -224,7 +230,7 @@ func (ra *relayAttempt) handlePassthroughStream(ctx context.Context, hcReq *http
 		}
 
 		if u := extractUsage(ra.inboundType, ev.Data); u != nil {
-			lastUsage = u
+			lastUsage = mergeUsage(lastUsage, u)
 		}
 
 		frame := encodeSSEFrame(ev)
@@ -232,8 +238,11 @@ func (ra *relayAttempt) handlePassthroughStream(ctx context.Context, hcReq *http
 			if hasRawEventContent(ra.inboundType, ev) {
 				hasEffectiveContent = true
 				flushPending()
-				n, _ := ra.c.Writer.Write(frame)
-				ra.c.Writer.Flush()
+				var n int
+				if !ra.suppressResponse {
+					n, _ = ra.c.Writer.Write(frame)
+					ra.c.Writer.Flush()
+				}
 				if ra.activeID != 0 {
 					AddActiveOutput(ra.activeID, int64(n))
 				}
@@ -243,8 +252,11 @@ func (ra *relayAttempt) handlePassthroughStream(ctx context.Context, hcReq *http
 			continue
 		}
 
-		n, _ := ra.c.Writer.Write(frame)
-		ra.c.Writer.Flush()
+		var n int
+		if !ra.suppressResponse {
+			n, _ = ra.c.Writer.Write(frame)
+			ra.c.Writer.Flush()
+		}
 		if ra.activeID != 0 {
 			AddActiveOutput(ra.activeID, int64(n))
 		}
@@ -288,15 +300,16 @@ func extractUsage(inbound InboundType, data []byte) *llm.Usage {
 		return nil
 	}
 	var prompt, completion, total int64
+	var promptDetails *llm.PromptTokensDetails
 	switch inbound {
 	case InboundTypeOpenAIChat, InboundTypeOpenAIEmbedding:
 		prompt = gjson.GetBytes(data, "usage.prompt_tokens").Int()
 		completion = gjson.GetBytes(data, "usage.completion_tokens").Int()
 		total = gjson.GetBytes(data, "usage.total_tokens").Int()
 	case InboundTypeOpenAIResponse:
-		// 非流式在顶层 usage；流式 response.completed 事件在 response.usage。
-		prompt = gjson.GetBytes(data, "usage.prompt_tokens").Int()
-		completion = gjson.GetBytes(data, "usage.completion_tokens").Int()
+		// Responses 协议使用 input_tokens/output_tokens，流式完成事件位于 response.usage。
+		prompt = gjson.GetBytes(data, "usage.input_tokens").Int()
+		completion = gjson.GetBytes(data, "usage.output_tokens").Int()
 		total = gjson.GetBytes(data, "usage.total_tokens").Int()
 		if total == 0 && prompt == 0 && completion == 0 {
 			prompt = gjson.GetBytes(data, "response.usage.input_tokens").Int()
@@ -304,14 +317,32 @@ func extractUsage(inbound InboundType, data []byte) *llm.Usage {
 			total = gjson.GetBytes(data, "response.usage.total_tokens").Int()
 		}
 	case InboundTypeAnthropic:
-		prompt = gjson.GetBytes(data, "usage.input_tokens").Int()
-		completion = gjson.GetBytes(data, "usage.output_tokens").Int()
-		total = prompt + completion
-		if total == 0 {
-			prompt = gjson.GetBytes(data, "message.usage.input_tokens").Int()
-			completion = gjson.GetBytes(data, "message.usage.output_tokens").Int()
-			total = prompt + completion
+		// Anthropic message_start 常把 usage 放在 message.usage，统一从两种位置读取。
+		anthropicUsage := func(field string) int64 {
+			value := gjson.GetBytes(data, "usage."+field)
+			if value.Exists() {
+				return value.Int()
+			}
+			return gjson.GetBytes(data, "message.usage."+field).Int()
 		}
+		input := anthropicUsage("input_tokens")
+		cacheWrite := anthropicUsage("cache_creation_input_tokens")
+		cacheRead := anthropicUsage("cache_read_input_tokens")
+		prompt = input + cacheWrite + cacheRead
+		if cacheWrite > 0 || cacheRead > 0 {
+			write5Min := anthropicUsage("cache_creation.ephemeral_5m_input_tokens")
+			write1Hour := anthropicUsage("cache_creation.ephemeral_1h_input_tokens")
+			promptDetails = &llm.PromptTokensDetails{
+				CachedTokens:           cacheRead,
+				WriteCached5MinTokens:  write5Min,
+				WriteCached1HourTokens: write1Hour,
+			}
+			if write5Min == 0 && write1Hour == 0 {
+				promptDetails.WriteCachedTokens = cacheWrite
+			}
+		}
+		completion = anthropicUsage("output_tokens")
+		total = prompt + completion
 	default:
 		return nil
 	}
@@ -319,8 +350,25 @@ func extractUsage(inbound InboundType, data []byte) *llm.Usage {
 		return nil
 	}
 	return &llm.Usage{
-		PromptTokens:     prompt,
-		CompletionTokens: completion,
-		TotalTokens:      total,
+		PromptTokens:        prompt,
+		CompletionTokens:    completion,
+		TotalTokens:         total,
+		PromptTokensDetails: promptDetails,
 	}
+}
+
+// mergeUsage 合并流式事件用量，避免 Anthropic message_delta 覆盖 message_start 的输入 token。
+func mergeUsage(previous, current *llm.Usage) *llm.Usage {
+	if previous == nil {
+		return current
+	}
+	merged := *previous
+	if current.PromptTokens > 0 {
+		merged.PromptTokens = current.PromptTokens
+	}
+	if current.CompletionTokens > 0 {
+		merged.CompletionTokens = current.CompletionTokens
+	}
+	merged.TotalTokens = merged.PromptTokens + merged.CompletionTokens
+	return &merged
 }

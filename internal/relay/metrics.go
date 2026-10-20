@@ -80,8 +80,12 @@ func (m *RelayMetrics) SetLLMResponse(resp *llm.Response, actualModel string) {
 	details := usage.PromptTokensDetails
 	writeCached := details.WriteCachedTokens + details.WriteCached5MinTokens + details.WriteCached1HourTokens
 	if writeCached > 0 {
+		plainInput := usage.PromptTokens - details.CachedTokens - writeCached
+		if plainInput < 0 {
+			plainInput = 0
+		}
 		m.Stats.InputCost = (float64(details.CachedTokens)*modelPrice.CacheRead +
-			float64(usage.PromptTokens)*modelPrice.Input +
+			float64(plainInput)*modelPrice.Input +
 			float64(writeCached)*modelPrice.CacheWrite) * 1e-6
 	} else {
 		m.Stats.InputCost = (float64(details.CachedTokens)*modelPrice.CacheRead + float64(usage.PromptTokens-details.CachedTokens)*modelPrice.Input) * 1e-6

@@ -147,6 +147,13 @@ func parseRelayLogFilter(c *gin.Context) (*model.RelayLogListFilter, error) {
 	channelIDStr := strings.TrimSpace(c.Query("channel_id"))
 	retriedStr := strings.TrimSpace(c.Query("retried"))
 
+	// 旧版本按渠道名筛选（?channel=xxx），已改为按渠道 ID（?channel_id=1）。
+	// 这里显式拒绝旧参数：否则旧调用方会以为筛选生效，实际拿到未过滤的全量日志，
+	// 属于静默错误——宁可报 400 让它立刻暴露。
+	if channel := strings.TrimSpace(c.Query("channel")); channel != "" {
+		return nil, fmt.Errorf("channel 参数已弃用，请改用 channel_id（渠道 ID）；旧参数按渠道名筛选且无法区分同名渠道")
+	}
+
 	if group == "" && modelName == "" && channelIDStr == "" && retriedStr == "" {
 		return nil, nil
 	}

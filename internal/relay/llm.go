@@ -7,19 +7,20 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"strings"
 
 	dbmodel "github.com/bestruirui/octopus/internal/model"
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 
 	"github.com/looplj/axonhub/llm"
+	"github.com/looplj/axonhub/llm/httpclient"
 	"github.com/looplj/axonhub/llm/transformer"
 	"github.com/looplj/axonhub/llm/transformer/anthropic"
 	"github.com/looplj/axonhub/llm/transformer/doubao"
 	"github.com/looplj/axonhub/llm/transformer/gemini"
 	"github.com/looplj/axonhub/llm/transformer/openai"
 	"github.com/looplj/axonhub/llm/transformer/openai/responses"
-	"github.com/looplj/axonhub/llm/httpclient"
 )
 
 // InboundType 入站协议类型（对应 /v1 下的四个端点）。
@@ -101,6 +102,17 @@ func readBody(c *gin.Context) ([]byte, error) {
 
 // validateLLMRequest 校验统一请求（沿用 validator tag，与旧 InternalLLMRequest.Validate 一致）。
 func validateLLMRequest(req *llm.Request) error {
+	if req == nil {
+		return fmt.Errorf("请求不能为空")
+	}
+	// axonhub 当前使用 validator 标签名，第三方 validator 不识别，因此补充核心字段校验。
+	if strings.TrimSpace(req.Model) == "" {
+		return fmt.Errorf("模型不能为空")
+	}
+	// Embedding 请求使用 req.Embedding，不使用统一聊天请求的 Messages 字段。
+	if req.RequestType != llm.RequestTypeEmbedding && len(req.Messages) == 0 {
+		return fmt.Errorf("消息不能为空")
+	}
 	return validator.New().Struct(req)
 }
 

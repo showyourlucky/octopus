@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -52,14 +53,28 @@ func static(urlPrefix string, fileSystem http.FileSystem) gin.HandlerFunc {
 		}
 		defer f.Close()
 		st, err := f.Stat()
-		if err != nil || st.IsDir() {
+		if err != nil {
 			return
+		}
+		if st.IsDir() {
+			f.Close()
+			name = path.Join(name, "index.html")
+			f, err = fileSystem.Open(name)
+			if err != nil {
+				return
+			}
+			defer f.Close()
+			st, err = f.Stat()
+			if err != nil || st.IsDir() {
+				return
+			}
 		}
 
 		c.Header("Cache-Control", "public, max-age=31536000, immutable")
 
 		// 客户端支持 gzip 且文件类型可压缩时，返回 gzip 压缩版本。
-		if strings.Contains(c.GetHeader("Accept-Encoding"), "gzip") && gzipableExts[strings.ToLower(path.Ext(name))] {
+		c.Header("Vary", "Accept-Encoding")
+		if acceptsEncoding(c.GetHeader("Accept-Encoding"), "gzip") && gzipableExts[strings.ToLower(path.Ext(name))] {
 			data, err := io.ReadAll(f)
 			if err == nil {
 				var buf bytes.Buffer
@@ -90,4 +105,41 @@ func static(urlPrefix string, fileSystem http.FileSystem) gin.HandlerFunc {
 		fileserver.ServeHTTP(c.Writer, c.Request)
 		c.Abort()
 	}
+}
+
+// acceptsEncoding 按 HTTP quality 值判断客户端是否真正接受指定编码。
+func acceptsEncoding(header, encoding string) bool {
+	var wildcardQuality float64
+	var wildcardSeen bool
+	var explicitQuality float64
+	var explicitSeen bool
+	for _, item := range strings.Split(strings.ToLower(header), ",") {
+		parts := strings.Split(strings.TrimSpace(item), ";")
+		name := strings.TrimSpace(parts[0])
+		if name != encoding && name != "*" {
+			continue
+		}
+		quality := 1.0
+		for _, param := range parts[1:] {
+			keyValue := strings.SplitN(strings.TrimSpace(param), "=", 2)
+			if len(keyValue) == 2 && strings.TrimSpace(keyValue[0]) == "q" {
+				parsed, err := strconv.ParseFloat(strings.TrimSpace(keyValue[1]), 64)
+				if err != nil {
+					return false
+				}
+				quality = parsed
+			}
+		}
+		if name == encoding {
+			explicitQuality = quality
+			explicitSeen = true
+		} else {
+			wildcardQuality = quality
+			wildcardSeen = true
+		}
+	}
+	if explicitSeen {
+		return explicitQuality > 0
+	}
+	return wildcardSeen && wildcardQuality > 0
 }

@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -64,16 +65,22 @@ func ProbeChannelModel(c *gin.Context, channel dbmodel.Channel, modelName string
 	metrics := NewRelayMetrics(0, modelName, llmReq)
 	metrics.SkipAPIKeyStats = true
 	metrics.RequestAPIKeyName = channelModelProbeAPIKeyName
+	rawBody, err := buildChannelProbeBody(modelName)
+	if err != nil {
+		return nil, fmt.Errorf("测试请求构造失败: %w", err)
+	}
 
 	start := time.Now()
 	req := &relayRequest{
-		c:            c,
-		inAdapter:    inAdapter,
-		llmRequest:   llmReq,
-		metrics:      metrics,
-		requestModel: modelName,
-		group:        group,
-		iter:         iter,
+		c:                c,
+		inboundType:      InboundTypeOpenAIChat,
+		inAdapter:        inAdapter,
+		llmRequest:       llmReq,
+		rawBody:          rawBody,
+		metrics:          metrics,
+		requestModel:     modelName,
+		group:            group,
+		iter:             iter,
 		suppressResponse: true,
 		skipSticky:       true,
 		// 透传到 executeRelay：非 nil 时锁定单 Key、强制 maxAttempts=1，绕过多 Key 重试。
@@ -94,6 +101,25 @@ func ProbeChannelModel(c *gin.Context, channel dbmodel.Channel, modelName string
 		return nil, fmt.Errorf("渠道模型测试失败: %s", message)
 	}
 	return nil, fmt.Errorf("渠道模型测试失败")
+}
+
+// buildChannelProbeBody 使用 JSON 编码器构造渠道测试请求，避免模型名中的特殊字符破坏 JSON。
+func buildChannelProbeBody(modelName string) ([]byte, error) {
+	return json.Marshal(struct {
+		Model    string `json:"model"`
+		Messages []struct {
+			Role    string `json:"role"`
+			Content string `json:"content"`
+		} `json:"messages"`
+		Stream bool `json:"stream"`
+	}{
+		Model: modelName,
+		Messages: []struct {
+			Role    string `json:"role"`
+			Content string `json:"content"`
+		}{{Role: "user", Content: "1+78=?"}},
+		Stream: false,
+	})
 }
 
 func channelProbeFailureMessage(err error, attempts []dbmodel.ChannelAttempt) string {
