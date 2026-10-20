@@ -36,3 +36,14 @@
 - 并发正确性：`op.ChannelKeyUpdate` / `op.ChannelKeyEnableIfDue` 通过 `channelCacheMu` 串行化 `channelCache` 的读-改-写，避免并发更新互相覆盖（lost update）——扫描器自动启用与 relay 对同渠道其它 Key 的更新并发时，启用结果不会被旧快照覆盖。`enableKey` 不再就地修改传入的 key；实际启用由 `ChannelKeyEnableIfDue` 在锁内以最新状态复核「仍禁用 + 已到期」后原子完成。
 - 渠道编辑/开关（`ChannelUpdate` / `ChannelEnabled`）在事务前先 `ChannelKeySaveDB` 落库运行时 Key 状态，避免随后的缓存重载把内存态（自动禁用/自动启用）回滚。
 - 存量/手动禁用的 Key 因 `AutoBanCount=0` 永远不会被扫描器自动启用。
+
+## 同协议透传（passthrough）
+
+- `passthrough.go`：入站协议与渠道出站类型一致时（`isPassthrough`）跳过统一模型两次转换，直接把客户端原始 `rawBody` 换掉 `model` 后转发；流式按需注入 `stream_options.include_usage`（仅 OpenAI chat）以便尾部事件取用量。
+- 透传仍复用常规路径的地址/鉴权（先 `outAdapter.TransformRequest` 拿 URL 与头）、query 透传、`ParamOverride`、请求头复制，以及 `detectStreamError` 的流内错误拦截与计费统计；只有 JSON 编解码被跳过。
+- 透传不支持路径要显式回落：新增 inbound/outbound 组合时先确认 `isPassthrough` 白名单，未列入则自动走统一模型转换，不要默认放行。
+
+## 进行中请求可视化
+
+- `active.go`：内存登记（`RegisterActive` / `UnregisterActive` / `ListActive`），流式写出行时累加 `OutputChars`；`GET /api/v1/log/active` 由前端 3 秒轮询展示，不含取消与 SSE。
+- 该登记表只是展示用途，不能用于并发控制或取消；不要在热路径上加锁范围过大的操作。

@@ -50,3 +50,21 @@
 
 - `InternalLLMRequest.PromptCacheKey` 必须是 `*string`（OpenAI 协议中它是缓存分桶用的字符串标识），曾误写为 `*bool`，导致客户端传入字符串时反序列化报 `json: cannot unmarshal string into Go struct field InternalLLMRequest.prompt_cache_key of type bool`。新增字段时先对照上游协议确认类型。
 - `parseRequest` 中入站 body 解析失败返回 `400`（调用方错误），不要返回 `500`，避免把客户端协议不兼容误报成服务端故障。
+
+## 前端接口解包约定
+
+- `web/src/api/client.ts` 的 `handleResponse` 已经解包标准 `ApiResponse`（返回 `data.data`），因此 `apiClient.get<T>()` 的返回值就是业务数据本身；**不要再写 `res.data?.data`**，会得到 `undefined` 并引发 TS18046。新增 hook 时直接 `const list = await apiClient.get<T[] | null>(path); return list ?? [];`
+
+## 多语言语言包
+
+- 新增文案必须同时补 `web/public/locale/en.json` 与 `web/public/locale/zh_hans.json`，并同步补 `zh_hant.json`；`web/src/provider/locale.tsx` 以 `zh_hans` 的 key 结构作为类型约束，缺 key 会直接让 `tsc --noEmit` 报 TS2719。
+- 校验方式：`node tmp/check_locale.js`（对比 zh_hans 与 zh_hant 的 key 集合，要求缺失与多余均为 0）。
+
+## 设置项与渠道
+
+- `SettingKeyModelFilter`（`model_filter`）：渠道拉取模型列表时的全局正则过滤，留空不过滤；使用 `regexp2`（ECMAScript 模式）编译，非法正则返回 `400`。只在 `fetchModel` 拉列表时过滤，不影响已保存的渠道模型。
+- 渠道服务商预设：`web/src/lib/channel-presets.ts` 定义预设（类型 + base_url），`Form.tsx` 选择后一键填充，纯前端逻辑，后端无对应字段。
+
+## passwd CLI
+
+- `cmd/passwd.go`：`octopus passwd <password>` 用配置初始化 DB，取第一个用户并写入哈希后的密码；改密码后必须重启运行中的服务才生效。
