@@ -1,0 +1,193 @@
+schema: comet.native.v4
+name: fix-verified-findings
+language: zh-CN
+phase: archive
+status: done
+state_version: 8
+brief: brief.md
+document_constraints_version: 3
+shape_confirmation_hash: c078d7e8a70423d45a28c39b23794571635fb96dab06c72a386f859435f086b1
+spec_changes:
+  - capability: verified-bugs
+    operation: create
+    source: specs/verified-bugs/spec.md
+workspace:
+  isolation: current
+  change_branch: migrate/axonhub-llm
+  target_branch: migrate/axonhub-llm
+  finish: null
+loop:
+  stage: done
+  goal_cycle: 1
+  iteration: 1
+  attempt: 1
+  retry_epoch: 0
+  failed_iteration_count: 0
+  no_progress_count: 0
+  execution_failure_count: 0
+  previous_unresolved_ids: []
+  next_action: null
+acceptance:
+  - id: A1
+    source: brief.md
+    text: "`GET /` 返回与 `GET /index.html` 同一管理入口；`gzip;q=0` 返回明文，所有静态响应包含 `Vary:
+      Accept-Encoding`。"
+    result: passed
+    reason:
+      text: 静态根路径回退 index.html；gzip q=0 不压缩；响应设置 Vary；middleware 守门测试通过。
+      truncated: false
+  - id: A2
+    source: brief.md
+    text: Anthropic 缓存写入场景按“普通输入 + 缓存读取 + 缓存写入”各计一次；多事件 SSE 最终用量同时保留输入和输出 token。
+    result: passed
+    reason:
+      text: 缓存写入从普通输入基数扣除；流式 usage 合并保留输入并更新输出；relay 计费和合并测试通过。
+      truncated: false
+  - id: A3
+    source: brief.md
+    text: OpenAI Responses 的 `input_tokens`/`output_tokens` 正确进入统计；非法 LLM 请求被拒绝。
+    result: passed
+    reason:
+      text: Responses 读取 input_tokens/output_tokens；nil/空模型/空消息校验失败；relay 测试通过。
+      truncated: false
+  - id: A4
+    source: brief.md
+    text: 设置 `model_filter` 可保存并在手动拉取和定时同步中生效；渠道模型测试发送完整消息且不泄漏上游原始响应。
+    result: passed
+    reason:
+      text: model_filter 已登记并用于手动与定时同步；渠道测试补全 inbound/raw body；透传两条路径抑制响应。
+      truncated: false
+  - id: A5
+    source: brief.md
+    text: "`channel` 旧参数继续返回 400，现有守门测试保持通过。"
+    result: passed
+    reason:
+      text: 旧 channel 参数显式返回 400，既有日志筛选守门测试通过。
+      truncated: false
+builder_handoff:
+  candidate_id: 1f79fece-f2b7-4f3f-9ecc-9ad24b6d7367
+  identity_provider: skill-coordinated
+  builder_execution_ref: skill-coordinated:builder:75eba694-5ead-4d37-8b48-867e78c5269b
+  iteration: 1
+  summary:
+    text: 已完成 A-1 至 A-10、用户确认的 B-3，并保留 A-6；新增回归测试和目录维护说明。
+    truncated: false
+  addressed_acceptance_ids:
+    - A1
+    - A2
+    - A3
+    - A4
+    - A5
+  acceptance_review:
+    - id: A1
+      status: implemented-with-evidence
+      evidence:
+        - internal/server/middleware/static.go
+        - internal/server/middleware/static_test.go
+        - go test ./internal/server/middleware
+      note: 根路径回退到 index.html；gzip q=0 不压缩；所有静态响应设置 Vary。
+    - id: A2
+      status: implemented-with-evidence
+      evidence:
+        - internal/relay/metrics.go
+        - internal/relay/passthrough.go
+        - internal/relay/metrics_test.go
+        - internal/relay/passthrough_test.go
+      note: 缓存写入 token 从普通输入中扣除；流式 usage 合并保留输入并更新输出；Responses 字段按协议读取。
+    - id: A3
+      status: implemented-with-evidence
+      evidence:
+        - internal/relay/llm.go
+        - internal/relay/passthrough_test.go
+        - go test ./internal/relay
+      note: 空模型、空消息和 nil 请求明确返回校验错误，合法请求继续通过。
+    - id: A4
+      status: implemented-with-evidence
+      evidence:
+        - internal/model/setting.go
+        - internal/helper/fetch.go
+        - internal/task/sync.go
+        - internal/relay/channel_model_probe.go
+        - internal/relay/passthrough.go
+        - go test ./...
+      note: model_filter 登记并复用于手动和定时同步；渠道测试请求补全协议、原始 body，并在透传两条路径抑制响应。
+    - id: A5
+      status: implemented-with-evidence
+      evidence:
+        - internal/server/handlers/log.go
+        - internal/server/handlers/log_filter_test.go
+        - go test ./internal/server/handlers
+      note: 保留旧 channel 参数显式 400 及既有守门测试。
+  checks:
+    - name:
+        text: go test ./...
+        truncated: false
+      result: passed
+      note:
+        text: 全部 Go 测试通过
+        truncated: false
+    - name:
+        text: go vet ./...
+        truncated: false
+      result: passed
+      note:
+        text: 无 vet 报告
+        truncated: false
+    - name:
+        text: gofmt -l affected files
+        truncated: false
+      result: passed
+      note:
+        text: 无未格式化文件
+        truncated: false
+  checks_truncated: false
+  known_limits: []
+  known_limits_truncated: false
+  review: null
+  submitted_at: 2026-10-20T19:07:47.380Z
+blockers: []
+verification:
+  candidate_id: 1f79fece-f2b7-4f3f-9ecc-9ad24b6d7367
+  identity_provider: skill-coordinated
+  verifier_execution_ref: skill-coordinated:verifier:7811fee0-ff4b-45c2-a565-16bfef654b97
+  iteration: 1
+  attempt: 1
+  assurance: skill-coordinated
+  verdict: pass
+  checks: []
+  summary:
+    text: 独立只读核验通过：定向 middleware、handlers、relay、task、helper 测试全部通过，未发现阻断缺陷。
+    truncated: false
+  risks:
+    - text: Accept-Encoding 通配符优先级存在非阻断边界风险。
+      truncated: false
+    - text: 渠道测试 raw body 使用字符串拼接，特殊模型名可能产生非法 JSON；常规模型名不受影响。
+      truncated: false
+    - text: 未模拟完整 Anthropic 多事件 SSE 集成流，但 mergeUsage 单元测试和源码核验通过。
+      truncated: false
+  risks_truncated: false
+  completed_at: 2026-10-20T19:16:37.218Z
+history:
+  - goal_cycle: 1
+    iteration: 1
+    attempt: 1
+    outcome: pass
+    unresolved_ids: []
+    summary:
+      text: 独立只读核验通过：定向 middleware、handlers、relay、task、helper 测试全部通过，未发现阻断缺陷。
+      truncated: false
+    completed_at: 2026-10-20T19:16:37.218Z
+history_overflow:
+  dropped_entries: 0
+  first_dropped_at: null
+  last_dropped_at: null
+  outcome_counts:
+    pass: 0
+    fail: 0
+    blocked: 0
+    execution-error: 0
+    recovery: 0
+verification_result: pass
+verification_report: verification.md
+archived: true
+created_at: 2026-10-20T18:40:24.211Z
