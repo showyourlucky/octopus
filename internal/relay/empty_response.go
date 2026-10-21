@@ -36,6 +36,12 @@ func hasMessageContent(msg *llm.Message) bool {
 	if msg.ReasoningContent != nil && *msg.ReasoningContent != "" {
 		return true
 	}
+	// 部分上游使用 reasoning 字段传递增量推理文本。
+	// 若不把它视为有效内容，流式循环会把前面的推理事件全部缓存，
+	// 等普通 content 到来后一次性写出，表现为首段文字突然成批出现。
+	if msg.Reasoning != nil && *msg.Reasoning != "" {
+		return true
+	}
 	if msg.Refusal != "" {
 		return true
 	}

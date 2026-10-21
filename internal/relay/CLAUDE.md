@@ -46,6 +46,8 @@
 
 - `passthrough.go`：入站协议与渠道出站类型一致时（`isPassthrough`）跳过统一模型两次转换，直接把客户端原始 `rawBody` 换掉 `model` 后转发；流式按需注入 `stream_options.include_usage`（仅 OpenAI chat）以便尾部事件取用量。
 - 透传仍复用常规路径的地址/鉴权（先 `outAdapter.TransformRequest` 拿 URL 与头）、query 透传、`ParamOverride`、请求头复制，以及 `detectStreamError` 的流内错误拦截与计费统计；只有 JSON 编解码被跳过。
+- 透传非流式响应写回客户端后，日志指标仍需通过 `outAdapter.TransformResponse` 构造完整统一响应；透传流式结束时也要聚合原始事件后再写入指标。转换失败时才回退为只提取 usage，避免日志出现 `choices=[]` 丢失正文。
+- 流式有效内容判定必须同时覆盖 `reasoning_content` 和 `reasoning`；否则推理增量会被误当成启动元数据缓存，等普通文本出现后才成批输出。
 - 透传不支持路径要显式回落：新增 inbound/outbound 组合时先确认 `isPassthrough` 白名单，未列入则自动走统一模型转换，不要默认放行。
 
 ## 进行中请求可视化

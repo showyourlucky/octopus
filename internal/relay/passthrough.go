@@ -117,7 +117,12 @@ func (ra *relayAttempt) handlePassthroughResponse(hcResp *httpclient.Response) e
 		ra.c.Data(hcResp.StatusCode, contentType, hcResp.Body)
 	}
 
-	if usage := extractUsage(ra.inboundType, hcResp.Body); usage != nil {
+	// 透传只跳过客户端响应转换；日志仍需要完整统一响应，否则会只保存 usage，
+	// 表现为日志中的 id/model/choices 全为空而响应正文实际已成功返回。
+	if resp, err := ra.outAdapter.TransformResponse(ra.c.Request.Context(), hcResp); err == nil && resp != nil {
+		ra.metrics.SetLLMResponse(resp, ra.llmRequest.Model)
+	} else if usage := extractUsage(ra.inboundType, hcResp.Body); usage != nil {
+		// 转换失败时保留原有计费能力，不影响已完成的客户端透传。
 		ra.metrics.SetLLMResponse(&llm.Response{Usage: usage}, ra.llmRequest.Model)
 	}
 	return nil
@@ -180,6 +185,7 @@ func (ra *relayAttempt) handlePassthroughStream(ctx context.Context, hcReq *http
 	}
 
 	var lastUsage *llm.Usage
+	collectedEvents := make([]*httpclient.StreamEvent, 0, 8)
 
 	for {
 		select {
@@ -203,7 +209,21 @@ func (ra *relayAttempt) handlePassthroughStream(ctx context.Context, hcReq *http
 				flushPending()
 			}
 			if lastUsage != nil {
-				ra.metrics.SetLLMResponse(&llm.Response{Usage: lastUsage}, ra.llmRequest.Model)
+				// 透传流式响应也需要完整日志内容；结束后复用出站适配器聚合原始事件。
+				if outStream, transformErr := ra.outAdapter.TransformStream(ctx, hcReq, streams.SliceStream(collectedEvents)); transformErr == nil {
+					var responses []*llm.Response
+					for outStream.Next() {
+						responses = append(responses, outStream.Current())
+					}
+					_ = outStream.Close()
+					if aggregate := aggregateResponses(responses); aggregate != nil {
+						ra.metrics.SetLLMResponse(aggregate, ra.llmRequest.Model)
+					} else {
+						ra.metrics.SetLLMResponse(&llm.Response{Usage: lastUsage}, ra.llmRequest.Model)
+					}
+				} else {
+					ra.metrics.SetLLMResponse(&llm.Response{Usage: lastUsage}, ra.llmRequest.Model)
+				}
 			}
 			log.Infof("passthrough stream end")
 			return nil
@@ -213,6 +233,7 @@ func (ra *relayAttempt) handlePassthroughStream(ctx context.Context, hcReq *http
 		if ev == nil || len(ev.Data) == 0 {
 			continue
 		}
+		collectedEvents = append(collectedEvents, ev)
 
 		if firstToken {
 			ra.metrics.SetFirstTokenTime(time.Now())
@@ -274,6 +295,10 @@ func hasRawEventContent(inbound InboundType, ev *httpclient.StreamEvent) bool {
 	switch inbound {
 	case InboundTypeOpenAIChat:
 		if gjson.GetBytes(ev.Data, "choices.0.delta.content").String() != "" {
+			return true
+		}
+		if gjson.GetBytes(ev.Data, "choices.0.delta.reasoning_content").String() != "" ||
+			gjson.GetBytes(ev.Data, "choices.0.delta.reasoning").String() != "" {
 			return true
 		}
 		if gjson.GetBytes(ev.Data, "choices.0.delta.tool_calls").IsArray() {
