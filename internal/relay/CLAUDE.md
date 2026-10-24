@@ -54,3 +54,9 @@
 
 - `active.go`：内存登记（`RegisterActive` / `UnregisterActive` / `ListActive`），流式写出行时累加 `OutputChars`；`GET /api/v1/log/active` 由前端 3 秒轮询展示，不含取消与 SSE。
 - 该登记表只是展示用途，不能用于并发控制或取消；不要在热路径上加锁范围过大的操作。
+
+## 客户端断开与渠道失败
+
+- 流式请求复用入站 `Request.Context()`；客户端或反向代理断开会使上游读取返回 `context.Canceled`。
+- `streamErr` 与 `relayAttempt.attempt` 必须识别该场景并直接返回 `context.Canceled`，跳过渠道失败统计、熔断和 Key 自动禁用，避免把下游断开误判为上游故障。
+- 流式转发在统一完成哨兵（上游 `data: [DONE]` → `llm.DoneResponse`）处即截断收尾（`doneSentinelCutStream`），不等上游 EOF：usage/finish 事件均在哨兵之前到达，客户端 SDK 读到哨兵就会拆除连接，等 EOF 会与拆除竞速导致误记取消并丢账。不发 `[DONE]` 的上游保持 EOF 收尾路径不变。

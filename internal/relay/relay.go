@@ -271,6 +271,18 @@ func (ra *relayAttempt) attempt() attemptResult {
 		return attemptResult{Success: true}
 	}
 
+	// 客户端或反向代理断开时，入站 Context 会取消出站流读取。
+	// 这不是渠道故障，不能记录失败、触发熔断或自动禁用 Key。
+	if errors.Is(fwdErr, context.Canceled) && errors.Is(ra.c.Request.Context().Err(), context.Canceled) {
+		// 与成功/失败路径一致地持久化 Key 使用状态（最后使用时间、状态码）
+		op.ChannelKeyUpdate(ra.usedKey)
+		span.End(dbmodel.AttemptFailed, statusCode, "client disconnected")
+		ra.metrics.ParamOverride = paramOverrideValue(ra.channel.ParamOverride)
+		log.Infof("request canceled by client, skip channel failure accounting: channel=%s key_id=%d",
+			ra.channel.Name, ra.usedKey.ID)
+		return attemptResult{Err: context.Canceled}
+	}
+
 	// ====== 失败 ======
 	op.ChannelKeyUpdate(ra.usedKey)
 	span.End(dbmodel.AttemptFailed, statusCode, fwdErr.Error())

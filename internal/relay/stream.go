@@ -13,8 +13,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	dbmodel "github.com/bestruirui/octopus/internal/model"
 	"github.com/bestruirui/octopus/internal/helper"
+	dbmodel "github.com/bestruirui/octopus/internal/model"
 	"github.com/bestruirui/octopus/internal/op"
 	"github.com/bestruirui/octopus/internal/utils/log"
 
@@ -90,8 +90,14 @@ func (ra *relayAttempt) handleStreamResponse(ctx context.Context, hcReq *httpcli
 		return r
 	})
 
+	// 协议在 [DONE] 哨兵处声明响应完结（usage/finish 事件均在其前），客户端 SDK
+	// 读到哨兵即拆除连接；若继续等上游 EOF，拆除会先于收尾传导进来，把已完整
+	// 送达的请求误记为 context canceled 并丢失 usage。故在哨兵后截断管线，
+	// 让下游自然排干、走既有自然结束记账。不发 [DONE] 的上游不受影响。
+	terminated := &doneSentinelCutStream{source: tapped}
+
 	// 入站转换：统一模型 → 客户端协议
-	inStream, err := ra.inAdapter.TransformStream(ctx, tapped)
+	inStream, err := ra.inAdapter.TransformStream(ctx, terminated)
 	if err != nil {
 		return fmt.Errorf("failed to transform inbound stream: %w", err)
 	}
@@ -128,8 +134,12 @@ func (ra *relayAttempt) handleStreamResponse(ctx context.Context, hcReq *httpcli
 	for {
 		select {
 		case <-ctx.Done():
-			log.Infof("client disconnected, stopping stream")
-			return nil
+			// 哨兵已送达时 usage/finish 均已到齐：客户端 SDK 读到 [DONE] 即拆除
+			// 连接，取消落在收尾窗口内不应丢弃记账，走下方截断流的自然结束。
+			if !terminated.done {
+				log.Infof("client disconnected, stopping stream")
+				return nil
+			}
 		case <-firstTokenC:
 			log.Warnf("first token timeout (%ds), switching channel", ra.firstTokenTimeOutSec)
 			return fmt.Errorf("first token timeout (%ds)", ra.firstTokenTimeOutSec)
@@ -197,9 +207,47 @@ func (ra *relayAttempt) streamErr(err error) error {
 		log.Warnf("upstream stream error: %v", respErr)
 		return respErr
 	}
+	// 入站连接取消会沿着 Request.Context 传递到上游 HTTP 读取器。
+	// 这表示客户端或代理断开，不是渠道返回了失败，交由 attempt 跳过失败统计。
+	if errors.Is(err, context.Canceled) && errors.Is(ra.c.Request.Context().Err(), context.Canceled) {
+		log.Infof("client connection canceled while reading upstream stream")
+		return context.Canceled
+	}
 	log.Warnf("failed to read stream: %v", err)
 	return fmt.Errorf("failed to read stream: %w", err)
 }
+
+// doneSentinelCutStream 在统一完成哨兵（llm.DoneResponse，来自上游 data: [DONE]）
+// 之后截断流：哨兵事件照常向下游传递，此后 Next 立即返回 false 且不报错，
+// 收尾由消费侧按流自然结束处理。
+type doneSentinelCutStream struct {
+	source streams.Stream[*llm.Response]
+	done   bool
+}
+
+func (s *doneSentinelCutStream) Next() bool {
+	if s.done {
+		return false
+	}
+	if !s.source.Next() {
+		return false
+	}
+	if cur := s.source.Current(); cur != nil && cur.Object == "[DONE]" {
+		s.done = true
+	}
+	return true
+}
+
+func (s *doneSentinelCutStream) Current() *llm.Response { return s.source.Current() }
+
+func (s *doneSentinelCutStream) Err() error {
+	if s.done {
+		return nil
+	}
+	return s.source.Err()
+}
+
+func (s *doneSentinelCutStream) Close() error { return s.source.Close() }
 
 // encodeSSEFrame 把客户端事件编码为 SSE 帧。
 func encodeSSEFrame(ev *httpclient.StreamEvent) []byte {
