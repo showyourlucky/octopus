@@ -23,3 +23,5 @@ AGENTS.md
 .stfolder/
 delete/
 tmp/
+.gitattributes
+.stignore
