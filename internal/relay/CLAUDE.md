@@ -4,7 +4,7 @@
 - 处理流式 SSE 时，`empty stream response` 仍以“是否真正向客户端产出有效流内容”为准，不要把 `choices=[]`、仅 `usage` 或其他纯元数据 chunk 视为有效回复。
 - 遇到中间态空 chunk 时，不应把它误当成有效内容；若整个流最终都没有产出有效内容，仍应返回空响应失败。
 - 为了让空流仍可进入现有重试链路，首个有效内容出现前的 SSE 元数据事件需要先缓冲，确认非空后再一次性向客户端回放。
-- 协议差异统一依赖 outbound adapter 先把 OpenAI Responses、Anthropic Messages、Gemini 等流事件映射到 `InternalLLMResponse`，空回复测试也应优先覆盖“原始事件 -> 统一结构 -> 判空”这条链路。
+- 协议差异统一依赖 outbound adapter 先把 OpenAI Responses、Anthropic Messages、Gemini 等流事件映射到 `llm.Response`，空回复测试也应优先覆盖“原始事件 -> 统一结构 -> 判空”这条链路。
 - 修改该目录代码时，优先保持现有重试、首 token 超时、非流式超时和适配器调用顺序不变，避免破坏渠道切换行为。
 - 分组 `non_stream_time_out` 仅作用于非流式请求的整段尝试（发送 + 读响应），0 表示不限制；超时后应返回可重试错误以便切换渠道。
 
@@ -44,15 +44,15 @@
 
 ## 同协议透传（passthrough）
 
-- `passthrough.go`：入站协议与渠道出站类型一致时（`isPassthrough`）跳过统一模型两次转换，直接把客户端原始 `rawBody` 换掉 `model` 后转发；流式按需注入 `stream_options.include_usage`（仅 OpenAI chat）以便尾部事件取用量。
+- `passthrough.go`：入站协议与渠道出站类型一致时（`canPassthrough`）跳过统一模型两次转换，直接把客户端原始 `rawBody` 换掉 `model` 后转发；流式按需注入 `stream_options.include_usage`（仅 OpenAI chat）以便尾部事件取用量。
 - 透传仍复用常规路径的地址/鉴权（先 `outAdapter.TransformRequest` 拿 URL 与头）、query 透传、`ParamOverride`、请求头复制，以及 `detectStreamError` 的流内错误拦截与计费统计；只有 JSON 编解码被跳过。
 - 透传非流式响应写回客户端后，日志指标仍需通过 `outAdapter.TransformResponse` 构造完整统一响应；透传流式结束时也要聚合原始事件后再写入指标。转换失败时才回退为只提取 usage，避免日志出现 `choices=[]` 丢失正文。
 - 流式有效内容判定必须同时覆盖 `reasoning_content` 和 `reasoning`；否则推理增量会被误当成启动元数据缓存，等普通文本出现后才成批输出。
-- 透传不支持路径要显式回落：新增 inbound/outbound 组合时先确认 `isPassthrough` 白名单，未列入则自动走统一模型转换，不要默认放行。
+- 透传不支持路径要显式回落：新增 inbound/outbound 组合时先确认 `canPassthrough` 白名单，未列入则自动走统一模型转换，不要默认放行。
 
 ## 进行中请求可视化
 
-- `active.go`：内存登记（`RegisterActive` / `UnregisterActive` / `ListActive`），流式写出行时累加 `OutputChars`；`GET /api/v1/log/active` 由前端 3 秒轮询展示，不含取消与 SSE。
+- `active.go`：内存登记（`RegisterActive` / `UnregisterActive` / `ListActive`），流式写出行时累加 `OutputBytes`（SSE 帧字节数，含帧头开销，前端文案为"已输出 N 字节"）；`GET /api/v1/log/active` 由前端 3 秒轮询展示，不含取消与 SSE。
 - 尝试轮数口径与日志 `attempts` 一致：真实转发走 `UpdateActiveTarget`（会重置 `FirstTokenAt`，重试时不残留「已出首字」徽标），熔断/禁用/无Key 等跳过走 `SkipActiveAttempt`，两者都递增 `AttemptNum`，由 `executeRelay` 内的 `skipActive` 闭包统一调用。
 - 渠道自定义头占位符 `{client_header:xxx}` 统一在**客户端原始请求头**上取值（`relay.go copyHeaders` 与 `images.go copyHeadersToUpstream` 两处一致），不受 hop-by-hop 过滤影响；不要从已过滤的出站头取，否则引用 `authorization` 会拿到空串（relay 路径）或渠道 Key（images 路径，Authorization 已被覆盖）。
 - 该登记表只是展示用途，不能用于并发控制或取消；不要在热路径上加锁范围过大的操作。

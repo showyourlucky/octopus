@@ -100,7 +100,12 @@ func readBody(c *gin.Context) ([]byte, error) {
 	return io.ReadAll(c.Request.Body)
 }
 
-// validateLLMRequest 校验统一请求（沿用 validator tag，与旧 InternalLLMRequest.Validate 一致）。
+// validateLLMRequest 校验统一请求，并做 tool_call_id 兼容回填。
+// axonhub/llm 的字段标签是 `validator:"..."`（不是 go-playground/validator 认识的 `validate:"..."`），
+// Struct() 对这些标签恒为空操作，核心校验必须显式写。
+// 旧版 InternalLLMRequest.Validate 的“messages 与 input 互斥”检查不再需要：
+// Embedding 只由 embedding 入站转换器设置，且设置时同时置 RequestType=embedding，
+// chat 端点不可能构造出两者同时存在的请求。
 func validateLLMRequest(req *llm.Request) error {
 	if req == nil {
 		return fmt.Errorf("请求不能为空")
@@ -113,7 +118,63 @@ func validateLLMRequest(req *llm.Request) error {
 	if req.RequestType != llm.RequestTypeEmbedding && len(req.Messages) == 0 {
 		return fmt.Errorf("消息不能为空")
 	}
-	return validator.New().Struct(req)
+	if err := validator.New().Struct(req); err != nil {
+		return err
+	}
+	fillMissingToolCallIDsFromToolMessages(req)
+	return nil
+}
+
+// fillMissingToolCallIDsFromToolMessages 把 assistant 消息里缺失 id 的 tool_call，
+// 用紧随其后连续 tool 消息携带的 tool_call_id 按顺序回填。
+// 部分客户端/自研网关发 tool 消息时不带 tool_call_id，上游严格校验会 400；
+// 行为等价于迁移前 internal/transformer 的同名实现。
+func fillMissingToolCallIDsFromToolMessages(req *llm.Request) {
+	for msgIndex := 0; msgIndex < len(req.Messages); msgIndex++ {
+		msg := &req.Messages[msgIndex]
+		if msg.Role != "assistant" || len(msg.ToolCalls) == 0 {
+			continue
+		}
+
+		candidates := make([]string, 0, len(msg.ToolCalls))
+		for nextIndex := msgIndex + 1; nextIndex < len(req.Messages); nextIndex++ {
+			nextMsg := req.Messages[nextIndex]
+			if nextMsg.Role != "tool" {
+				break
+			}
+			if nextMsg.ToolCallID == nil || *nextMsg.ToolCallID == "" {
+				continue
+			}
+			candidates = append(candidates, *nextMsg.ToolCallID)
+		}
+		if len(candidates) == 0 {
+			continue
+		}
+
+		used := make(map[string]struct{})
+		for _, toolCall := range msg.ToolCalls {
+			if toolCall.ID != "" {
+				used[toolCall.ID] = struct{}{}
+			}
+		}
+
+		candidateIndex := 0
+		for toolCallIndex := range msg.ToolCalls {
+			if msg.ToolCalls[toolCallIndex].ID != "" {
+				continue
+			}
+			for candidateIndex < len(candidates) {
+				candidate := candidates[candidateIndex]
+				candidateIndex++
+				if _, exists := used[candidate]; exists {
+					continue
+				}
+				msg.ToolCalls[toolCallIndex].ID = candidate
+				used[candidate] = struct{}{}
+				break
+			}
+		}
+	}
 }
 
 // applyQueryPassthrough 把客户端原始 query 参数拼到出站 URL 上。

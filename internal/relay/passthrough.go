@@ -14,6 +14,7 @@ package relay
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
@@ -66,7 +67,6 @@ func (ra *relayAttempt) forwardPassthrough() (int, error) {
 		return 0, fmt.Errorf("failed to create request: %w", err)
 	}
 	hcReq.Body = body
-	ra.hcReq = hcReq
 
 	// 3. 与常规路径一致：query 透传、ParamOverride、请求头复制。
 	applyQueryPassthrough(ra.channel.Type, hcReq, ra.c.Request.URL.Query())
@@ -92,7 +92,12 @@ func (ra *relayAttempt) forwardPassthrough() (int, error) {
 
 // buildPassthroughBody 构造透传请求体：model 替换为上游实际模型名；
 // OpenAI chat 流式时注入 stream_options.include_usage 以便从尾部事件取用量计费。
+// 原始 body 必须是合法 JSON：sjson 对非法输入不报错，会静默产出只有 model 的请求体，
+// 把真实的请求错误（如上游 502 页面被当 body）掩盖掉。
 func buildPassthroughBody(rawBody []byte, upstreamModel string, isStream bool, inbound InboundType) ([]byte, error) {
+	if len(rawBody) == 0 || !json.Valid(rawBody) {
+		return nil, fmt.Errorf("passthrough body is empty or not valid JSON")
+	}
 	body, err := sjson.SetBytes(rawBody, "model", upstreamModel)
 	if err != nil {
 		return nil, err
@@ -439,7 +444,8 @@ func extractUsage(inbound InboundType, data []byte) *llm.Usage {
 	default:
 		return nil
 	}
-	if total == 0 && prompt == 0 && completion == 0 {
+	// 输入/输出侧都取不到时放弃：只有 total 无法拆分计费，写进日志只会产生假明细。
+	if prompt == 0 && completion == 0 {
 		return nil
 	}
 	return &llm.Usage{

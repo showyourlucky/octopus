@@ -544,7 +544,7 @@
         "active": {
             "title": "进行中 ({count})",
             "waiting": "等待渠道…",
-            "outputChars": "已输出 {count} 字符",
+            "outputBytes": "已输出 {count} 字节",
             "firstToken": "已出首字",
             "retrying": "重试中",
             "pending": "等待响应"

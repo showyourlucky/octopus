@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/bestruirui/octopus/internal/helper"
 	dbmodel "github.com/bestruirui/octopus/internal/model"
@@ -372,7 +373,9 @@ func parseRequest(inboundType InboundType, c *gin.Context) (*llm.Request, transf
 // forward 转发请求到上游服务
 func (ra *relayAttempt) forward() (int, error) {
 	// 同协议透传：跳过统一模型的两次转换，直接转发原始请求体。
-	if canPassthrough(ra.inboundType, ra.channel.Type) {
+	// 没有原始 body 的调用方（如渠道模型测试）必须走统一模型转换路径，
+	// 避免透传对空 body 静默产出只有 model 的请求。
+	if len(ra.rawBody) > 0 && canPassthrough(ra.inboundType, ra.channel.Type) {
 		return ra.forwardPassthrough()
 	}
 	ctx := ra.c.Request.Context()
@@ -389,7 +392,6 @@ func (ra *relayAttempt) forward() (int, error) {
 		log.Warnf("failed to create request: %v", err)
 		return 0, fmt.Errorf("failed to create request: %w", err)
 	}
-	ra.hcReq = hcReq
 
 	// 客户端原始 query 参数透传（行为与旧 transformer 一致：仅 Anthropic / Gemini）
 	applyQueryPassthrough(ra.channel.Type, hcReq, ra.c.Request.URL.Query())
@@ -509,7 +511,12 @@ func truncateUpstreamBody(body []byte, limit ...int) string {
 		return "(empty)"
 	}
 	if len(s) > maxLen {
-		s = s[:maxLen] + "...(truncated)"
+		// 按字节截断可能切断多字节字符（中文/emoji），回退到最近的合法 UTF-8 边界。
+		cut := maxLen
+		for cut > 0 && !utf8.RuneStart(s[cut]) {
+			cut--
+		}
+		s = s[:cut] + "...(truncated)"
 	}
 	return s
 }

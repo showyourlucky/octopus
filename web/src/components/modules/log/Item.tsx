@@ -43,6 +43,8 @@ function formatDuration(ms: number): string {
 
 /** 输出速度（token/s）：用输出 token 数除以输出阶段耗时（总耗时 - 首字时间）。 */
 function formatTokenSpeed(log: { output_tokens: number; use_time: number; ftut: number }): string | null {
+    // 首字时间为 0 说明是非流式请求，没有"输出阶段"的概念，不展示速度。
+    if (log.ftut <= 0) return null;
     const outputMs = log.use_time - log.ftut;
     if (log.output_tokens <= 0 || outputMs <= 0) return null;
     const speed = (log.output_tokens / outputMs) * 1000;

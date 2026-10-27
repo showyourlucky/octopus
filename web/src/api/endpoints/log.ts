@@ -328,7 +328,7 @@ export interface ActiveRequest {
     streaming: boolean;
     started_at: string;
     elapsed_seconds: number;
-    output_chars: number;
+    output_bytes: number;        // 已输出字节数（含 SSE 帧开销）
     first_token_at?: string;     // 首字时间（空 = 尚未出字）
 }
 

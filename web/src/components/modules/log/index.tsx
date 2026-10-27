@@ -55,9 +55,9 @@ function ActiveRequestsSection() {
                             <span className="text-muted-foreground">
                                 {r.elapsed_seconds.toFixed(1)}s
                             </span>
-                            {r.streaming && r.output_chars > 0 && (
+                            {r.streaming && r.output_bytes > 0 && (
                                 <span className="text-muted-foreground">
-                                    {t('active.outputChars', { count: r.output_chars })}
+                                    {t('active.outputBytes', { count: r.output_bytes })}
                                 </span>
                             )}
                             {/* 状态语义色：绿=已出首字，红=第 2 轮及以后的重试中，灰=首轮等待 */}

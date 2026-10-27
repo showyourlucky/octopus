@@ -11,7 +11,6 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/looplj/axonhub/llm"
-	"github.com/looplj/axonhub/llm/httpclient"
 	"github.com/looplj/axonhub/llm/transformer"
 )
 
@@ -102,8 +101,6 @@ type relayAttempt struct {
 	usedKey              dbmodel.ChannelKey
 	firstTokenTimeOutSec int
 	nonStreamTimeOutSec  int
-	// hcReq 本轮出站请求（供流式转换复用，outbound TransformStream 需要原始请求做路由）
-	hcReq *httpclient.Request
 }
 
 // attemptResult 封装单次尝试的结果

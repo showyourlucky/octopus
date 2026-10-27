@@ -2,7 +2,7 @@ package relay
 
 // 进行中请求可视化（简化版）：
 //
-// 在内存中登记每个正在转发的请求（模型、分组、渠道、已输出字符数），
+// 在内存中登记每个正在转发的请求（模型、分组、渠道、已输出字节数），
 // 前端通过 GET /api/v1/log/active 轮询展示。不含取消、不用 SSE，
 // 纯展示用途。
 
@@ -15,18 +15,18 @@ import (
 // ActiveRequest 进行中的请求快照。
 type ActiveRequest struct {
 	ID               uint64    `json:"id"`
-	Model            string    `json:"model"`            // 客户端请求的模型名
+	Model            string    `json:"model"` // 客户端请求的模型名
 	GroupID          int       `json:"group_id"`
 	GroupName        string    `json:"group_name"`
 	APIKeyName       string    `json:"api_key_name"`
-	ChannelName      string    `json:"channel_name"`        // 当前尝试的渠道（未开始尝试时为空）
-	ChannelKeyRemark string    `json:"channel_key_remark"`  // 当前尝试的渠道 Key 备注
-	TargetModel      string    `json:"target_model"`        // 当前尝试的上游模型（未开始尝试时为空）
-	AttemptNum       int       `json:"attempt_num"`         // 已开始的尝试轮数（1 = 首轮，>1 = 正在重试）
+	ChannelName      string    `json:"channel_name"`       // 当前尝试的渠道（未开始尝试时为空）
+	ChannelKeyRemark string    `json:"channel_key_remark"` // 当前尝试的渠道 Key 备注
+	TargetModel      string    `json:"target_model"`       // 当前尝试的上游模型（未开始尝试时为空）
+	AttemptNum       int       `json:"attempt_num"`        // 已开始的尝试轮数（1 = 首轮，>1 = 正在重试）
 	Streaming        bool      `json:"streaming"`
 	StartedAt        time.Time `json:"started_at"`
 	Elapsed          float64   `json:"elapsed_seconds"` // ListActive 时计算
-	OutputChars      int64     `json:"output_chars"`    // 已写出字符数（流式累计）
+	OutputBytes      int64     `json:"output_bytes"`    // 已写出字节数（流式累计，含 SSE 帧开销）
 	// 首字时间；nil = 尚未出字。用指针是因为 time.Time 零值会序列化成
 	// "0001-01-01T00:00:00Z"，前端拿它判空恒为真，所有请求都会被标成已出首字
 	FirstTokenAt *time.Time `json:"first_token_at,omitempty"`
@@ -90,11 +90,11 @@ func UpdateActiveFirstToken(id uint64) {
 	activeMu.Unlock()
 }
 
-// AddActiveOutput 累加某请求的已输出字符数。
+// AddActiveOutput 累加某请求的已输出字节数。
 func AddActiveOutput(id uint64, n int64) {
 	activeMu.Lock()
 	if r, ok := activeRequests[id]; ok {
-		r.OutputChars += n
+		r.OutputBytes += n
 	}
 	activeMu.Unlock()
 }

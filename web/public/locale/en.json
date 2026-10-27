@@ -544,7 +544,7 @@
         "active": {
             "title": "Active ({count})",
             "waiting": "Waiting for channel…",
-            "outputChars": "{count} chars out",
+            "outputBytes": "{count} bytes out",
             "firstToken": "First token",
             "retrying": "Retrying",
             "pending": "Pending"

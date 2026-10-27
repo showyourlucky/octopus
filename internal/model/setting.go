@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
+
+	"github.com/dlclark/regexp2"
 )
 
 type SettingKey string
@@ -62,6 +64,16 @@ func (s *Setting) Validate() error {
 	case SettingKeyEmptyResponseIsFailure:
 		if s.Value != "true" && s.Value != "false" {
 			return fmt.Errorf("empty_response_is_failure must be true or false")
+		}
+		return nil
+	case SettingKeyModelFilter:
+		if s.Value == "" {
+			return nil
+		}
+		// 保存时预校验，避免非法正则污染设置存储；
+		// 口径与 helper.ApplyGlobalModelFilter 的使用时编译保持一致。
+		if _, err := regexp2.Compile(s.Value, regexp2.ECMAScript); err != nil {
+			return fmt.Errorf("model_filter is not a valid regex: %w", err)
 		}
 		return nil
 	case SettingKeyProxyURL:

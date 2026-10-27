@@ -82,6 +82,13 @@ func TestBuildPassthroughBody(t *testing.T) {
 	if has := gjsonHas(body, "stream_options"); has {
 		t.Errorf("anthropic should not have stream_options")
 	}
+
+	// 非法 JSON / 空 body 必须报错，不能静默产出只有 model 的请求体
+	for _, bad := range [][]byte{[]byte("<html>502</html>"), nil, []byte("{}{")} {
+		if _, err := buildPassthroughBody(bad, "upstream-model", false, InboundTypeOpenAIChat); err == nil {
+			t.Errorf("invalid body %q should return error", bad)
+		}
+	}
 }
 
 func TestHasRawEventContent(t *testing.T) {
@@ -238,6 +245,11 @@ func TestExtractUsage(t *testing.T) {
 	u = extractUsage(InboundTypeOpenAIChat, []byte(`{"id":"x"}`))
 	if u != nil {
 		t.Errorf("should return nil for no usage, got %+v", u)
+	}
+	// 只有 total、输入输出明细全 0：无法拆分计费，返回 nil 而不是假 usage
+	u = extractUsage(InboundTypeOpenAIChat, []byte(`{"usage":{"total_tokens":123}}`))
+	if u != nil {
+		t.Errorf("total-only usage should return nil, got %+v", u)
 	}
 }
 

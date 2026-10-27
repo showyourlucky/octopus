@@ -123,12 +123,13 @@ func buildChannelProbeBody(modelName, content string) ([]byte, error) {
 	})
 }
 
-// randomProbeArithmeticQuestion 生成一道随机的三位数加减法算术题作为渠道测试消息。
+// randomProbeArithmeticQuestion 生成一道随机的三位数以内加减法算术题作为渠道测试消息。
+// 两个操作数各取 1~999，位数随机混合（如 111+12、54+3、444+122），
 // 每次测试内容不同，避免上游对固定请求做缓存，保证测试真实反映渠道可用性。
 // 减法时保证结果非负（第一个数不小于第二个数）。
 func randomProbeArithmeticQuestion() string {
-	a := rand.Intn(900) + 100 // 三位数: 100~999
-	b := rand.Intn(900) + 100 // 三位数: 100~999
+	a := rand.Intn(999) + 1 // 1~999，位数混合
+	b := rand.Intn(999) + 1
 	if rand.Intn(2) == 0 {
 		return fmt.Sprintf("%d+%d=?", a, b)
 	}

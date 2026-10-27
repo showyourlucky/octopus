@@ -48,7 +48,7 @@
 
 ## 入站请求解析与字段类型
 
-- `InternalLLMRequest.PromptCacheKey` 必须是 `*string`（OpenAI 协议中它是缓存分桶用的字符串标识），曾误写为 `*bool`，导致客户端传入字符串时反序列化报 `json: cannot unmarshal string into Go struct field InternalLLMRequest.prompt_cache_key of type bool`。新增字段时先对照上游协议确认类型。
+- `llm.Request.PromptCacheKey`（迁移 axonhub 前叫 `InternalLLMRequest.PromptCacheKey`）必须是 `*string`（OpenAI 协议中它是缓存分桶用的字符串标识），曾误写为 `*bool`，导致客户端传入字符串时反序列化报 `json: cannot unmarshal string into Go struct field InternalLLMRequest.prompt_cache_key of type bool`。新增字段时先对照上游协议确认类型。
 - `parseRequest` 中入站 body 解析失败返回 `400`（调用方错误），不要返回 `500`，避免把客户端协议不兼容误报成服务端故障。
 
 ## 前端接口解包约定
@@ -62,7 +62,7 @@
 
 ## 设置项与渠道
 
-- `SettingKeyModelFilter`（`model_filter`）：渠道拉取模型列表时的全局正则过滤，留空不过滤；使用 `regexp2`（ECMAScript 模式）编译，非法正则返回 `400`。只在 `fetchModel` 拉列表时过滤，不影响已保存的渠道模型。
+- `SettingKeyModelFilter`（`model_filter`）：渠道拉取模型列表时统一应用的全局正则过滤，手动拉取与定时同步（`internal/task/sync.go`）都经过 `helper.ApplyGlobalModelFilter`，两条路径口径一致；留空不过滤，不影响已保存的渠道模型。正则保存时由 `Setting.Validate()` 用 `regexp2`（ECMAScript 模式）预校验，非法正则保存即报错；使用时同样编译校验：手动拉取遇非法正则返回 `400`，定时同步跳过该渠道并记日志。
 - 渠道服务商预设：`web/src/lib/channel-presets.ts` 定义预设（类型 + base_url），`Form.tsx` 选择后一键填充，纯前端逻辑，后端无对应字段。
 
 ## passwd CLI
