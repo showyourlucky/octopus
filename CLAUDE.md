@@ -67,4 +67,12 @@
 
 ## passwd CLI
 
-- `cmd/passwd.go`：`octopus passwd <password>` 用配置初始化 DB，取第一个用户并写入哈希后的密码；改密码后必须重启运行中的服务才生效。
+- `cmd/passwd.go`：`octopus passwd` 不带参数时交互式输入密码（关闭回显+二次确认）；`octopus passwd <password>` 参数形式保留，但会提示密码留在 shell 历史与进程列表的风险。命令用配置初始化 DB，取第一个用户并写入哈希后的密码；改密码后必须重启运行中的服务才生效。
+
+## 已知问题与暂不修项（2026-10 代码评审决定保留）
+
+- 以下 4 项在代码评审中确认存在、用户决定暂不修，**不要作为新发现重复上报**；原始证据与评审报告已删除（`docs/code-review/`，git 历史可回溯）。
+- 日志分页漏读：`op/log.go` `RelayLogList` 缓存+DB 两段 offset 拼接，翻页瞬间缓存刷库会跳过一批记录；要修时改游标分页（`before_id` + 前端 `getNextPageParam` 同步改）。
+- 透传与常规流式平行实现：`passthrough.go`/`stream.go` 各维护一套首字计时、空响应判定与 SSE 写出；下次改流式协议时抽公共事件处理函数（如 `writeStreamFrames(events, opts)`），平时不动。
+- gzip 分支 Range 语义：`middleware/static.go` 压缩响应的 `Content-Range` total 是压缩后长度，与原文件语义不一致；静态资源无 Range 下载场景，要修时设 `Accept-Ranges: none`。
+- `start_time`/`end_time` 死参数：`handlers/log.go` 后端支持但前端从未接入；要做日志时间筛选时直接补前端 UI，无需改后端。
