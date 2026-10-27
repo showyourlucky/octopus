@@ -34,9 +34,12 @@ type RelayLog struct {
 	ActualModelName   string           `json:"actual_model_name"`                        // 实际使用模型名称
 	InputTokens       int              `json:"input_tokens"`                             // 输入Token
 	OutputTokens      int              `json:"output_tokens"`                            // 输出 Token
+	CacheReadTokens   int              `json:"cache_read_tokens"`                        // 缓存命中的输入 Token（含在 InputTokens 内）
+	CacheWriteTokens  int              `json:"cache_write_tokens"`                       // 写入缓存的输入 Token（Anthropic 口径，含在 InputTokens 内）
 	Ftut              int              `json:"ftut"`                                     // 首字时间(毫秒)
 	UseTime           int              `json:"use_time"`                                 // 总用时(毫秒)
 	Cost              float64          `json:"cost"`                                     // 消耗费用
+	ReasoningEffort   string           `json:"reasoning_effort"`                         // 思考等级（none/minimal/low/medium/high 等）
 	RequestContent    string           `json:"request_content"`                          // 请求内容
 	ResponseContent   string           `json:"response_content"`                         // 响应内容
 	Error             string           `json:"error"`                                    // 错误信息

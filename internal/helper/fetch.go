@@ -77,7 +77,7 @@ func fetchOpenAIModels(client *http.Client, ctx context.Context, request model.C
 	req, _ := http.NewRequestWithContext(
 		ctx,
 		http.MethodGet,
-		request.GetBaseUrl()+"/models",
+		model.StripURLMarker(request.GetBaseUrl())+"/models",
 		nil,
 	)
 	req.Header.Set("Authorization", "Bearer "+request.GetChannelKey().ChannelKey)
@@ -115,7 +115,7 @@ func fetchGeminiModels(client *http.Client, ctx context.Context, request model.C
 		req, _ := http.NewRequestWithContext(
 			ctx,
 			http.MethodGet,
-			request.GetBaseUrl()+"/models",
+			model.StripURLMarker(request.GetBaseUrl())+"/models",
 			nil,
 		)
 		req.Header.Set("X-Goog-Api-Key", request.GetChannelKey().ChannelKey)
@@ -168,7 +168,7 @@ func fetchAnthropicModels(client *http.Client, ctx context.Context, request mode
 		req, _ := http.NewRequestWithContext(
 			ctx,
 			http.MethodGet,
-			request.GetBaseUrl()+"/models",
+			model.StripURLMarker(request.GetBaseUrl())+"/models",
 			nil,
 		)
 		req.Header.Set("X-Api-Key", request.GetChannelKey().ChannelKey)

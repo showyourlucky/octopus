@@ -46,7 +46,8 @@ func ChannelBaseUrlDelayUpdate(channel *model.Channel, ctx context.Context) {
 			log.Warnf("failed to get http client (channel=%d): %v", channel.ID, err)
 			continue
 		}
-		delay, err := GetUrlDelay(httpClient, baseUrl.URL, ctx)
+		// 剥离 `#`/`##` 标记再探测，避免标记被当作 URL fragment 影响探测路径
+		delay, err := GetUrlDelay(httpClient, model.StripURLMarker(baseUrl.URL), ctx)
 		if err != nil {
 			log.Warnf("failed to get url delay (channel=%d): %v", channel.ID, err)
 			continue

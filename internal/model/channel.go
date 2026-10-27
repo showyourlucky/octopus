@@ -3,6 +3,7 @@ package model
 import (
 	"math/rand/v2"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -187,6 +188,16 @@ func (c *Channel) GetBaseUrl() string {
 	}
 
 	return bestURL
+}
+
+// StripURLMarker 去掉 base_url 末尾的 axonhub 原生 URL 标记（## 或 #）。
+// 该标记仅供出站 transformer 决定是否追加版本段/端点路径（`##` 为完全原生 URL，
+// `#` 为跳过 /v1 版本追加）；其余按 base_url 自行拼接路径的消费方（拉模型列表、
+// 图片端点、延迟探测）必须先剥离，否则 `#` 会被 net/url 当作 fragment，拼接的路径丢失。
+func StripURLMarker(u string) string {
+	u = strings.TrimSuffix(u, "##")
+	u = strings.TrimSuffix(u, "#")
+	return strings.TrimRight(u, "/")
 }
 
 func (c *Channel) GetChannelKey() ChannelKey {

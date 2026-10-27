@@ -53,6 +53,8 @@
 ## 进行中请求可视化
 
 - `active.go`：内存登记（`RegisterActive` / `UnregisterActive` / `ListActive`），流式写出行时累加 `OutputChars`；`GET /api/v1/log/active` 由前端 3 秒轮询展示，不含取消与 SSE。
+- 尝试轮数口径与日志 `attempts` 一致：真实转发走 `UpdateActiveTarget`（会重置 `FirstTokenAt`，重试时不残留「已出首字」徽标），熔断/禁用/无Key 等跳过走 `SkipActiveAttempt`，两者都递增 `AttemptNum`，由 `executeRelay` 内的 `skipActive` 闭包统一调用。
+- 渠道自定义头占位符 `{client_header:xxx}` 统一在**客户端原始请求头**上取值（`relay.go copyHeaders` 与 `images.go copyHeadersToUpstream` 两处一致），不受 hop-by-hop 过滤影响；不要从已过滤的出站头取，否则引用 `authorization` 会拿到空串（relay 路径）或渠道 Key（images 路径，Authorization 已被覆盖）。
 - 该登记表只是展示用途，不能用于并发控制或取消；不要在热路径上加锁范围过大的操作。
 
 ## 客户端断开与渠道失败

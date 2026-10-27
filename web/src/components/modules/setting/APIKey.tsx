@@ -76,11 +76,14 @@ function normalizeModelAccessType(accessType: APIKey['model_access_type']): 'gro
     return accessType === 'all_channel' ? 'all_channel' : 'group';
 }
 
+/** 表单值：api_key 可选，留空=创建时自动生成 / 编辑时保持不变 */
+type APIKeyFormValues = Omit<APIKey, 'id' | 'api_key'> & { api_key?: string };
+
 interface APIKeyFormProps {
     apiKey?: APIKey;
     isPending: boolean;
     submitLabel: string;
-    onSubmit: (data: Omit<APIKey, 'id' | 'api_key'>) => void;
+    onSubmit: (data: APIKeyFormValues) => void;
     onClose: () => void;
 }
 
@@ -89,8 +92,9 @@ function APIKeyForm({ apiKey, isPending, submitLabel, onSubmit, onClose }: APIKe
     const { data: groups = [] } = useGroupList();
     const { data: channelModels = [] } = useModelChannelList();
 
-    const [form, setForm] = useState<Omit<APIKey, 'id' | 'api_key'>>(() => ({
+    const [form, setForm] = useState<APIKeyFormValues>(() => ({
         name: apiKey?.name ?? '',
+        api_key: apiKey?.api_key ?? '',
         enabled: apiKey?.enabled ?? true,
         expire_at: apiKey?.expire_at,
         max_cost: apiKey?.max_cost,
@@ -134,7 +138,7 @@ function APIKeyForm({ apiKey, isPending, submitLabel, onSubmit, onClose }: APIKe
             ? expireDate.toLocaleDateString()
             : t('apiKey.form.selectDate');
 
-    const updateForm = useCallback((updater: Partial<Omit<APIKey, 'id' | 'api_key'>>) => {
+    const updateForm = useCallback((updater: Partial<APIKeyFormValues>) => {
         setForm((prev) => ({ ...prev, ...updater }));
     }, []);
 
@@ -207,6 +211,20 @@ function APIKeyForm({ apiKey, isPending, submitLabel, onSubmit, onClose }: APIKe
                     className="h-9 text-sm rounded-xl"
                     disabled={isPending}
                     required
+                />
+            </label>
+
+            <label className="grid gap-1 text-xs text-muted-foreground">
+                {t('apiKey.form.apiKey')}
+                <Input
+                    type="text"
+                    value={form.api_key ?? ''}
+                    onChange={(e) => updateForm({ api_key: e.target.value })}
+                    placeholder={apiKey ? t('apiKey.form.apiKeyKeepPlaceholder') : t('apiKey.form.apiKeyPlaceholder')}
+                    className="h-9 text-sm rounded-xl font-mono"
+                    disabled={isPending}
+                    autoComplete="off"
+                    spellCheck={false}
                 />
             </label>
 
@@ -415,7 +433,7 @@ function APIKeyFormOverlay({
     apiKey?: APIKey;
     isPending: boolean;
     submitLabel: string;
-    onSubmit: (data: Omit<APIKey, 'id' | 'api_key'>) => void;
+    onSubmit: (data: APIKeyFormValues) => void;
     onClose: () => void;
 }) {
     return (
@@ -675,7 +693,7 @@ function APIKeyPanelBase({
 
     const disabledHeaderActions = createAPIKey.isPending || isAdding || !!viewingStats || !!editingKey;
 
-    const handleCreate = useCallback((data: Omit<APIKey, 'id' | 'api_key'>) => {
+    const handleCreate = useCallback((data: APIKeyFormValues) => {
         createAPIKey.mutate(data, {
             onSuccess: () => {
                 toast.success(t('apiKey.toast.createSuccess'));
@@ -688,7 +706,7 @@ function APIKeyPanelBase({
         });
     }, [createAPIKey, t]);
 
-    const handleUpdate = useCallback((apiKey: APIKey, data: Omit<APIKey, 'id' | 'api_key'>) => {
+    const handleUpdate = useCallback((apiKey: APIKey, data: APIKeyFormValues) => {
         updateAPIKey.mutate({ id: apiKey.id, ...data }, {
             onSuccess: () => {
                 toast.success(t('apiKey.toast.updateSuccess'));

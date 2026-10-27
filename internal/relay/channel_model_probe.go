@@ -3,6 +3,7 @@ package relay
 import (
 	"encoding/json"
 	"fmt"
+	"math/rand"
 	"strings"
 	"time"
 
@@ -31,7 +32,7 @@ type ChannelModelProbeResult struct {
 // 跨 Key 重试，便于精确定位"是哪一把 Key 不可用"；为 nil 时由渠道按默认负载策略 + 多 Key
 // 重试自然工作。
 func ProbeChannelModel(c *gin.Context, channel dbmodel.Channel, modelName string, keyID *int) (*ChannelModelProbeResult, error) {
-	content := "1+78=?"
+	content := randomProbeArithmeticQuestion()
 	stream := false
 	llmReq := &llm.Request{
 		Model:  modelName,
@@ -65,7 +66,7 @@ func ProbeChannelModel(c *gin.Context, channel dbmodel.Channel, modelName string
 	metrics := NewRelayMetrics(0, modelName, llmReq)
 	metrics.SkipAPIKeyStats = true
 	metrics.RequestAPIKeyName = channelModelProbeAPIKeyName
-	rawBody, err := buildChannelProbeBody(modelName)
+	rawBody, err := buildChannelProbeBody(modelName, content)
 	if err != nil {
 		return nil, fmt.Errorf("测试请求构造失败: %w", err)
 	}
@@ -104,7 +105,7 @@ func ProbeChannelModel(c *gin.Context, channel dbmodel.Channel, modelName string
 }
 
 // buildChannelProbeBody 使用 JSON 编码器构造渠道测试请求，避免模型名中的特殊字符破坏 JSON。
-func buildChannelProbeBody(modelName string) ([]byte, error) {
+func buildChannelProbeBody(modelName, content string) ([]byte, error) {
 	return json.Marshal(struct {
 		Model    string `json:"model"`
 		Messages []struct {
@@ -117,9 +118,25 @@ func buildChannelProbeBody(modelName string) ([]byte, error) {
 		Messages: []struct {
 			Role    string `json:"role"`
 			Content string `json:"content"`
-		}{{Role: "user", Content: "1+78=?"}},
+		}{{Role: "user", Content: content}},
 		Stream: false,
 	})
+}
+
+// randomProbeArithmeticQuestion 生成一道随机的三位数加减法算术题作为渠道测试消息。
+// 每次测试内容不同，避免上游对固定请求做缓存，保证测试真实反映渠道可用性。
+// 减法时保证结果非负（第一个数不小于第二个数）。
+func randomProbeArithmeticQuestion() string {
+	a := rand.Intn(900) + 100 // 三位数: 100~999
+	b := rand.Intn(900) + 100 // 三位数: 100~999
+	if rand.Intn(2) == 0 {
+		return fmt.Sprintf("%d+%d=?", a, b)
+	}
+	// 减法：较大数放前面，避免出现负数结果
+	if a < b {
+		a, b = b, a
+	}
+	return fmt.Sprintf("%d-%d=?", a, b)
 }
 
 func channelProbeFailureMessage(err error, attempts []dbmodel.ChannelAttempt) string {

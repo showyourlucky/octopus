@@ -7,6 +7,7 @@ import {
 } from '@/components/ui/morphing-dialog';
 import { useCreateChannel, ChannelType, AutoGroupType } from '@/api/endpoints/channel';
 import { useTranslations } from 'next-intl';
+import { toast } from '@/components/common/Toast';
 import { ChannelForm, type ChannelFormData, DEFAULT_BASE_URLS, DEFAULT_KEY_LOAD_BALANCE_MODE } from './Form';
 
 export function CreateDialogContent() {
@@ -108,7 +109,8 @@ export function CreateDialogContent() {
                         auto_enable_daily_time: '00:00',
                     });
                     setIsOpen(false);
-                }
+                },
+                onError: (error) => toast.error(t('createFailed'), { description: error.message }),
             });
     };
 

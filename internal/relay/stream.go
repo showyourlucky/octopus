@@ -170,6 +170,9 @@ func (ra *relayAttempt) handleStreamResponse(ctx context.Context, hcReq *httpcli
 
 		if firstToken {
 			ra.metrics.SetFirstTokenTime(time.Now())
+			if ra.activeID != 0 {
+				UpdateActiveFirstToken(ra.activeID)
+			}
 			firstToken = false
 			if firstTokenTimer != nil {
 				if !firstTokenTimer.Stop() {

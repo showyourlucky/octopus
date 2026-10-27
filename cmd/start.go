@@ -6,6 +6,7 @@ import (
 	"github.com/bestruirui/octopus/internal/op"
 	"github.com/bestruirui/octopus/internal/server"
 	"github.com/bestruirui/octopus/internal/task"
+	"github.com/bestruirui/octopus/internal/update"
 	"github.com/bestruirui/octopus/internal/utils/log"
 	"github.com/bestruirui/octopus/internal/utils/shutdown"
 	"github.com/spf13/cobra"
@@ -22,6 +23,9 @@ var startCmd = &cobra.Command{
 		log.SetLevel(conf.AppConfig.Log.Level)
 	},
 	Run: func(cmd *cobra.Command, args []string) {
+		// 清理上次更新可能残留的 .old 文件（Windows 上更新时无法删除运行中的旧程序）
+		update.CleanupOldExecutable()
+
 		shutdown.Init(log.Logger)
 		defer shutdown.Listen()
 		if err := db.InitDB(conf.AppConfig.Database.Type, conf.AppConfig.Database.Path, conf.IsDebug()); err != nil {

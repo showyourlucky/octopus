@@ -237,6 +237,9 @@ func (ra *relayAttempt) handlePassthroughStream(ctx context.Context, hcReq *http
 
 		if firstToken {
 			ra.metrics.SetFirstTokenTime(time.Now())
+			if ra.activeID != 0 {
+				UpdateActiveFirstToken(ra.activeID)
+			}
 			firstToken = false
 			if firstTokenTimer != nil {
 				if !firstTokenTimer.Stop() {
@@ -285,6 +288,8 @@ func (ra *relayAttempt) handlePassthroughStream(ctx context.Context, hcReq *http
 }
 
 // hasRawEventContent 判断原始上游事件是否包含可交付的有效内容。
+// 判定必须与各协议的"启动占位事件"严格区分：空文本/空推理/空签名的增量不算有效内容，
+// 否则会被当作首帧提交，之后无法再切换渠道重试（对齐上游更严格的流式检查）。
 func hasRawEventContent(inbound InboundType, ev *httpclient.StreamEvent) bool {
 	if ev == nil || len(ev.Data) == 0 {
 		return false
@@ -294,28 +299,91 @@ func hasRawEventContent(inbound InboundType, ev *httpclient.StreamEvent) bool {
 	}
 	switch inbound {
 	case InboundTypeOpenAIChat:
-		if gjson.GetBytes(ev.Data, "choices.0.delta.content").String() != "" {
-			return true
-		}
-		if gjson.GetBytes(ev.Data, "choices.0.delta.reasoning_content").String() != "" ||
-			gjson.GetBytes(ev.Data, "choices.0.delta.reasoning").String() != "" {
-			return true
-		}
-		if gjson.GetBytes(ev.Data, "choices.0.delta.tool_calls").IsArray() {
-			return true
-		}
-		return false
+		return hasOpenAIChatRawContent(ev.Data)
 	case InboundTypeAnthropic:
-		return gjson.GetBytes(ev.Data, "type").String() == "content_block_delta"
+		return hasAnthropicRawContent(ev.Data)
 	case InboundTypeOpenAIResponse:
-		t := gjson.GetBytes(ev.Data, "type").String()
-		// 内容类事件：output_text 增量、内容块、输出项。
-		return t == "response.output_text.delta" ||
-			t == "response.output_item.added" ||
-			t == "response.content_part.added" ||
-			t == "response.output_text.done"
+		return hasOpenAIResponseRawContent(ev.Data)
 	default:
 		return true
+	}
+}
+
+// hasOpenAIChatRawContent：role 仅为启动信息；任何非空增量（content/reasoning/tool_calls/audio
+// 及扩展字段）都算有效内容，logprobs 采样明细、顶层 citations 与非流式格式的 message 同样算输出。
+func hasOpenAIChatRawContent(data []byte) bool {
+	parsed := gjson.ParseBytes(data)
+	if len(parsed.Get("citations").Array()) > 0 {
+		return true
+	}
+	for _, choice := range parsed.Get("choices").Array() {
+		if len(choice.Get("logprobs.content").Array()) > 0 || len(choice.Get("logprobs.refusal").Array()) > 0 {
+			return true
+		}
+		if choice.Get("message").Type != gjson.Null {
+			return true
+		}
+		hasContent := false
+		choice.Get("delta").ForEach(func(key, value gjson.Result) bool {
+			if key.Str == "role" {
+				return true
+			}
+			// 空串/空数组/null 视为占位；其余（含 audio 对象、厂商扩展字段）都算输出
+			if value.Type == gjson.Null || (value.Type == gjson.String && value.Str == "") ||
+				(value.IsArray() && len(value.Array()) == 0) {
+				return true
+			}
+			hasContent = true
+			return false
+		})
+		if hasContent {
+			return true
+		}
+	}
+	return false
+}
+
+// hasAnthropicRawContent：只有非空的增量负载才算有效内容。
+// message_start/ping/content_block_start/content_block_stop/message_delta 维持启动事件语义（暂存）；
+// 其中 message_delta 即使携带 stop_reason 也不提交——空响应是否重试由统一的空响应检测决定。
+func hasAnthropicRawContent(data []byte) bool {
+	if gjson.GetBytes(data, "type").String() != "content_block_delta" {
+		return false
+	}
+	for _, field := range []string{"delta.text", "delta.thinking", "delta.signature", "delta.partial_json"} {
+		if v := gjson.GetBytes(data, field); v.Exists() {
+			return v.String() != ""
+		}
+	}
+	// 未知 delta 类型保守视为有效内容，避免真实输出被无限期暂存
+	return true
+}
+
+// hasOpenAIResponseRawContent：文本/推理/拒答/工具参数增量要求负载非空；
+// 结构类事件（output_item/content_part 及各 done 事件）携带输出结构，视为有效内容；
+// 其余类型（created/in_progress/终态等）维持启动事件语义，由统一终态拦截处理。
+func hasOpenAIResponseRawContent(data []byte) bool {
+	switch gjson.GetBytes(data, "type").String() {
+	case "response.output_text.delta",
+		"response.reasoning_text.delta",
+		"response.reasoning_summary_text.delta",
+		"response.refusal.delta",
+		"response.function_call_arguments.delta",
+		"response.custom_tool_call_input.delta":
+		return gjson.GetBytes(data, "delta").String() != ""
+	case "response.output_item.added",
+		"response.content_part.added",
+		"response.reasoning_summary_part.added",
+		"response.output_text.done",
+		"response.reasoning_text.done",
+		"response.reasoning_summary_text.done",
+		"response.output_item.done",
+		"response.content_part.done",
+		"response.reasoning_summary_part.done",
+		"response.image_generation_call.partial_image":
+		return true
+	default:
+		return false
 	}
 }
 

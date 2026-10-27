@@ -38,6 +38,9 @@ export interface RelayLog {
     actual_model_name: string;   // 实际使用模型名称
     input_tokens: number;        // 输入Token
     output_tokens: number;       // 输出Token
+    cache_read_tokens?: number;  // 缓存命中的输入 Token（含在 input_tokens 内）
+    cache_write_tokens?: number; // 写入缓存的输入 Token（含在 input_tokens 内）
+    reasoning_effort?: string;   // 思考等级（none/minimal/low/medium/high 等）
     ftut: number;                // 首字时间(毫秒)
     use_time: number;            // 总用时(毫秒)
     cost: number;                // 消耗费用
@@ -319,11 +322,14 @@ export interface ActiveRequest {
     group_name: string;
     api_key_name: string;
     channel_name: string;
+    channel_key_remark?: string; // 当前尝试的渠道 Key 备注
     target_model: string;
+    attempt_num?: number;        // 已开始的尝试轮数（>1 = 正在重试）
     streaming: boolean;
     started_at: string;
     elapsed_seconds: number;
     output_chars: number;
+    first_token_at?: string;     // 首字时间（空 = 尚未出字）
 }
 
 /**

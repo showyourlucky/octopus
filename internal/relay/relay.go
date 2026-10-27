@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -97,6 +98,14 @@ func executeRelay(req *relayRequest) attemptResult {
 	requestModel := req.requestModel
 	group := req.group
 
+	// 跳过候选时同步递增可视化轮数，与 iter 内部的 attempts 计数保持同一口径；
+	// 可视化未登记（activeID 为 0）时是空操作
+	skipActive := func() {
+		if req.activeID != 0 {
+			SkipActiveAttempt(req.activeID)
+		}
+	}
+
 	var lastErr error
 
 	for iter.Next() {
@@ -115,11 +124,13 @@ func executeRelay(req *relayRequest) attemptResult {
 		if err != nil {
 			log.Warnf("failed to get channel %d: %v", item.ChannelID, err)
 			iter.Skip(item.ChannelID, 0, fmt.Sprintf("channel_%d", item.ChannelID), "", fmt.Sprintf("channel not found: %v", err))
+			skipActive()
 			lastErr = err
 			continue
 		}
 		if !channel.Enabled {
 			iter.Skip(channel.ID, 0, channel.Name, "", "channel disabled")
+			skipActive()
 			continue
 		}
 
@@ -127,16 +138,19 @@ func executeRelay(req *relayRequest) attemptResult {
 		isEmbedding := llmReq.Embedding != nil
 		if isEmbedding && !dbmodel.IsEmbeddingChannelType(channel.Type) {
 			iter.Skip(channel.ID, 0, channel.Name, "", "channel type not compatible with embedding request")
+			skipActive()
 			continue
 		}
 		if !isEmbedding && !dbmodel.IsChatChannelType(channel.Type) {
 			iter.Skip(channel.ID, 0, channel.Name, "", "channel type not compatible with chat request")
+			skipActive()
 			continue
 		}
 
 		candidateKeys := channel.GetCandidateKeys()
 		if len(candidateKeys) == 0 {
 			iter.Skip(channel.ID, 0, channel.Name, "", "no available key")
+			skipActive()
 			continue
 		}
 
@@ -157,6 +171,7 @@ func executeRelay(req *relayRequest) attemptResult {
 				// 因此这里有可能因冷却而找不到。失败信息走 attempts，由 channelProbeFailureMessage 兜底。
 				iter.Skip(channel.ID, *req.forceKeyID, channel.Name, "",
 					fmt.Sprintf("指定 Key (id=%d) 不在候选列表（可能处于 429 冷却期）", *req.forceKeyID))
+				skipActive()
 				continue
 			}
 			candidateKeys = []dbmodel.ChannelKey{*matched}
@@ -178,6 +193,7 @@ func executeRelay(req *relayRequest) attemptResult {
 
 			// 熔断检查
 			if iter.SkipCircuitBreak(channel.ID, usedKey.ID, channel.Name, usedKey.Remark) {
+				skipActive()
 				continue
 			}
 
@@ -192,6 +208,7 @@ func executeRelay(req *relayRequest) attemptResult {
 			outAdapter, err := getOutbound(channel.Type, channel.GetBaseUrl(), usedKey.ChannelKey)
 			if err != nil {
 				iter.Skip(channel.ID, usedKey.ID, channel.Name, usedKey.Remark, fmt.Sprintf("unsupported channel type: %d", channel.Type))
+				skipActive()
 				continue
 			}
 
@@ -205,9 +222,9 @@ func executeRelay(req *relayRequest) attemptResult {
 				nonStreamTimeOutSec:  group.NonStreamTimeOut,
 			}
 
-			// 更新可视化：当前尝试的渠道与上游模型
+			// 更新可视化：当前尝试的渠道、Key 与上游模型（每次调用即一轮尝试开始）
 			if req.activeID != 0 {
-				UpdateActiveTarget(req.activeID, channel.Name, item.ModelName)
+				UpdateActiveTarget(req.activeID, channel.Name, usedKey.Remark, item.ModelName)
 			}
 
 			result := ra.attempt()
@@ -403,6 +420,9 @@ func (ra *relayAttempt) forward() (int, error) {
 	return hcResp.StatusCode, nil
 }
 
+// clientHeaderPlaceholder 匹配自定义 Header 值中引用的客户端请求头占位符
+var clientHeaderPlaceholder = regexp.MustCompile(`\{client_header:[^}]+\}`)
+
 // copyHeaders 复制请求头，过滤 hop-by-hop 头；再叠加渠道自定义头。
 func (ra *relayAttempt) copyHeaders(hcReq *httpclient.Request) {
 	if hcReq.Headers == nil {
@@ -418,7 +438,12 @@ func (ra *relayAttempt) copyHeaders(hcReq *httpclient.Request) {
 	}
 	if len(ra.channel.CustomHeader) > 0 {
 		for _, header := range ra.channel.CustomHeader {
-			hcReq.Headers.Set(header.HeaderKey, header.HeaderValue)
+			// 值中的 {client_header:xxx} 片段替换为客户端请求头 xxx 的实际值；
+			// 统一在客户端原始请求头上查找（与 images 路径一致），不受 hop-by-hop 过滤影响
+			value := clientHeaderPlaceholder.ReplaceAllStringFunc(header.HeaderValue, func(placeholder string) string {
+				return ra.c.Request.Header.Get(placeholder[len("{client_header:") : len(placeholder)-1])
+			})
+			hcReq.Headers.Set(header.HeaderKey, value)
 		}
 	}
 }

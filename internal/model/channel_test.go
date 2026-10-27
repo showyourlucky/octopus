@@ -63,3 +63,18 @@ func assertKeyIDs(t *testing.T, keys []ChannelKey, want []int) {
 		}
 	}
 }
+
+func TestStripURLMarker(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"https://open.bigmodel.cn/api/paas/v4#", "https://open.bigmodel.cn/api/paas/v4"},
+		{"https://ark.cn-beijing.volces.com/api/v3##", "https://ark.cn-beijing.volces.com/api/v3"},
+		{"https://api.openai.com/v1", "https://api.openai.com/v1"},
+		{"https://api.openai.com/v1/", "https://api.openai.com/v1"},
+		{"", ""},
+	}
+	for _, c := range cases {
+		if got := StripURLMarker(c.in); got != c.want {
+			t.Errorf("StripURLMarker(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}

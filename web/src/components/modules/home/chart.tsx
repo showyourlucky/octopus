@@ -33,9 +33,10 @@ export function StatsChart() {
 
     const chartData = useMemo(() => {
         const dataKey = getChartDataKey(chartMetricType);
+        let data: { date: string; [key: string]: string | number }[];
         if (period === '1') {
             if (!statsHourly) return [];
-            return statsHourly.map((stat) => ({
+            data = statsHourly.map((stat) => ({
                 date: `${stat.hour}:00`,
                 [dataKey]: chartMetricType === 'cost'
                     ? stat.total_cost.raw
@@ -45,7 +46,7 @@ export function StatsChart() {
             }));
         } else {
             const days = Number(period);
-            return sortedDaily.slice(-days).map((stat) => ({
+            data = sortedDaily.slice(-days).map((stat) => ({
                 date: dayjs(stat.date).format('MM/DD'),
                 [dataKey]: chartMetricType === 'cost'
                     ? stat.total_cost.raw
@@ -54,6 +55,13 @@ export function StatsChart() {
                         : (stat.input_token.raw + stat.output_token.raw),
             }));
         }
+        // 跳过前导零：从第一个有数据的时间点开始画（往前多带一格做参照），
+        // 避免凌晨等空闲时段的长零值平线把真正的曲线挤到右边
+        const firstActive = data.findIndex((d) => Number(d[dataKey]) > 0);
+        if (firstActive > 0) {
+            data = data.slice(firstActive - 1);
+        }
+        return data;
     }, [sortedDaily, statsHourly, period, chartMetricType]);
 
     const totals = useMemo(() => {

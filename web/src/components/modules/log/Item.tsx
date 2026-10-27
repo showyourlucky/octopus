@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState, useEffect } from 'react';
-import { Clock, Cpu, Zap, AlertCircle, ArrowDownToLine, ArrowUpFromLine, DollarSign, ArrowRight, ArrowDown, Send, MessageSquare, Loader2, RotateCw, ChevronDown, ChevronUp, Pin, KeyRound } from 'lucide-react';
+import { Clock, Cpu, Zap, AlertCircle, ArrowDownToLine, ArrowUpFromLine, DollarSign, ArrowRight, ArrowDown, Send, MessageSquare, Loader2, RotateCw, ChevronDown, ChevronUp, Pin, KeyRound, Database, Brain } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence } from 'motion/react';
 import JsonView from '@uiw/react-json-view';
@@ -47,6 +47,14 @@ function formatTokenSpeed(log: { output_tokens: number; use_time: number; ftut: 
     if (log.output_tokens <= 0 || outputMs <= 0) return null;
     const speed = (log.output_tokens / outputMs) * 1000;
     return speed >= 100 ? speed.toFixed(0) : speed.toFixed(1);
+}
+
+/** 缓存命中率：缓存命中的输入 token 占总输入 token 的百分比。 */
+function formatCacheHitRate(log: { input_tokens: number; cache_read_tokens?: number }): string | null {
+    if (!log.cache_read_tokens || log.cache_read_tokens <= 0 || log.input_tokens <= 0) return null;
+    const pct = (log.cache_read_tokens / log.input_tokens) * 100;
+    if (pct <= 0) return null;
+    return pct >= 10 ? pct.toFixed(0) : pct.toFixed(1);
 }
 
 // 统一生成渠道 Key 诊断标签，保证没有备注时也能通过 key_id 定位具体 Key。
@@ -100,13 +108,14 @@ function RetryBadgeWithTooltip({ channelName, brandColor, attempts }: RetryBadge
                                 </Badge>
                                 <div className="flex min-w-0 flex-col flex-1">
                                     <span className="truncate text-xs font-semibold text-foreground">
+                                        {attempt.model_name}
+                                    </span>
+                                    <span className="truncate text-[10px] text-muted-foreground">
                                         {attempt.channel_name}
                                         {keyLabel && (
-                                            <span className="text-muted-foreground/70 ml-1">[{keyLabel}]</span>
+                                            <span className="text-muted-foreground/70"> · {keyLabel}</span>
                                         )}
-                                    </span>
-                                    <span className="text-[10px] text-muted-foreground">
-                                        {attempt.model_name} • {formatDuration(attempt.duration)}
+                                        {' • '}{formatDuration(attempt.duration)}
                                     </span>
                                 </div>
                             </div>
@@ -263,6 +272,16 @@ export function LogCard({ log }: { log: RelayLog }) {
                                 <span className="text-muted-foreground truncate" title={log.actual_model_name}>
                                     {log.actual_model_name}
                                 </span>
+                                {log.reasoning_effort && (
+                                    <Badge
+                                        variant="outline"
+                                        className="shrink-0 text-[10px] px-1.5 py-0 gap-0.5 text-violet-600 dark:text-violet-400 border-violet-500/40"
+                                        title={t('reasoningEffort')}
+                                    >
+                                        <Brain className="size-3" />
+                                        {log.reasoning_effort}
+                                    </Badge>
+                                )}
                                 {log.attempts?.some(a => a.sticky) && (
                                     <Pin className="size-3.5 shrink-0 text-amber-500" />
                                 )}
@@ -298,6 +317,16 @@ export function LogCard({ log }: { log: RelayLog }) {
                                     <ArrowDownToLine className="size-3.5 shrink-0 text-green-500" />
                                     <span>{t('input')} {log.input_tokens.toLocaleString()}</span>
                                 </div>
+                                {formatCacheHitRate(log) && (
+                                    <div className="flex items-center gap-1.5">
+                                        <Database className="size-3.5 shrink-0 text-teal-500" />
+                                        <span
+                                            title={`${t('cacheRead')} ${log.cache_read_tokens?.toLocaleString()} / ${t('cacheWrite')} ${(log.cache_write_tokens ?? 0).toLocaleString()}`}
+                                        >
+                                            {t('cacheHit')} {formatCacheHitRate(log)}%
+                                        </span>
+                                    </div>
+                                )}
                                 <div className="flex items-center gap-1.5">
                                     <ArrowUpFromLine className="size-3.5 shrink-0 text-purple-500" />
                                     <span>{t('output')} {log.output_tokens.toLocaleString()}</span>
@@ -440,16 +469,12 @@ export function LogCard({ log }: { log: RelayLog }) {
                                                                             )}
                                                                         >
                                                                             <div className="flex items-center gap-2">
-                                                                                <span className="font-semibold text-foreground">
-                                                                                    {attempt.channel_name}
+                                                                                <span className="font-semibold text-foreground truncate" title={attempt.model_name}>
+                                                                                    {attempt.model_name}
                                                                                 </span>
-                                                                                {keyLabel && (
-                                                                                    <span className="text-muted-foreground/70" title={keyLabel}>
-                                                                                        [{keyLabel}]
-                                                                                    </span>
-                                                                                )}
-                                                                                <span className="text-muted-foreground">
-                                                                                    ({attempt.model_name})
+                                                                                <span className="text-muted-foreground/80 text-[11px] truncate" title={`${attempt.channel_name}${keyLabel ? ` · ${keyLabel}` : ''}`}>
+                                                                                    {attempt.channel_name}
+                                                                                    {keyLabel && ` · ${keyLabel}`}
                                                                                 </span>
                                                                                 <span className="ml-auto text-muted-foreground tabular-nums font-mono">
                                                                                     {formatDuration(attempt.duration)}
@@ -527,6 +552,14 @@ export function LogCard({ log }: { log: RelayLog }) {
                                 <div className="flex items-center gap-1.5">
                                     <ArrowUpFromLine className="size-3.5 text-purple-500" />
                                     <span>{t('tokenSpeed')}: {formatTokenSpeed(log)} tok/s</span>
+                                </div>
+                            )}
+                            {formatCacheHitRate(log) && (
+                                <div className="flex items-center gap-1.5">
+                                    <Database className="size-3.5 text-teal-500" />
+                                    <span title={`${t('cacheRead')} ${log.cache_read_tokens?.toLocaleString()} / ${t('cacheWrite')} ${(log.cache_write_tokens ?? 0).toLocaleString()}`}>
+                                        {t('cacheHit')}: {formatCacheHitRate(log)}%
+                                    </span>
                                 </div>
                             )}
                             <div className="flex items-center gap-1.5">

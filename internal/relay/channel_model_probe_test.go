@@ -6,7 +6,7 @@ import (
 )
 
 func TestBuildChannelProbeBodyEscapesModelName(t *testing.T) {
-	body, err := buildChannelProbeBody(`model"with\\special`)
+	body, err := buildChannelProbeBody(`model"with\\special`, "1+2=?")
 	if err != nil {
 		t.Fatal(err)
 	}

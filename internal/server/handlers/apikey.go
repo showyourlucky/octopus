@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -52,8 +53,18 @@ func createAPIKey(c *gin.Context) {
 		resp.Error(c, http.StatusBadRequest, resp.ErrInvalidJSON)
 		return
 	}
-	req.APIKey = auth.GenerateAPIKey()
+	// 允许自定义 key 值（auth 已不限制前缀）；留空才自动生成。
+	// 重复值查重在 op 层的写锁内做，这里不重复检查
+	if strings.TrimSpace(req.APIKey) == "" {
+		req.APIKey = auth.GenerateAPIKey()
+	} else {
+		req.APIKey = strings.TrimSpace(req.APIKey)
+	}
 	if err := op.APIKeyCreate(&req, c.Request.Context()); err != nil {
+		if errors.Is(err, op.ErrAPIKeyExists) {
+			resp.Error(c, http.StatusBadRequest, err.Error())
+			return
+		}
 		resp.Error(c, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -75,7 +86,12 @@ func updateAPIKey(c *gin.Context) {
 		resp.Error(c, http.StatusBadRequest, resp.ErrInvalidJSON)
 		return
 	}
+	// key 值留空 = 保持不变；重复值查重与写库在 op 层同一把写锁内完成
 	if err := op.APIKeyUpdate(&req, c.Request.Context()); err != nil {
+		if errors.Is(err, op.ErrAPIKeyExists) {
+			resp.Error(c, http.StatusBadRequest, err.Error())
+			return
+		}
 		resp.Error(c, http.StatusInternalServerError, err.Error())
 		return
 	}

@@ -527,8 +527,9 @@ func imagesAttempt(
 		}
 	}()
 
-	// 构建 URL（baseUrl.Path 后追加 endpoint）
-	baseURL := channel.GetBaseUrl()
+	// 构建 URL（baseUrl.Path 后追加 endpoint）；先剥离 `#`/`##` 原生 URL 标记，
+	// 否则标记会被 net/url 当作 fragment，追加的 endpoint 全部丢失
+	baseURL := model.StripURLMarker(channel.GetBaseUrl())
 	parsedURL, err := url.Parse(strings.TrimSuffix(baseURL, "/"))
 	if err != nil {
 		return 0, false, nil, "", fmt.Errorf("failed to parse base url: %w", err)
@@ -643,7 +644,12 @@ func copyHeadersToUpstream(req *http.Request, c *gin.Context, channel *model.Cha
 
 	if len(channel.CustomHeader) > 0 {
 		for _, h := range channel.CustomHeader {
-			req.Header.Set(h.HeaderKey, h.HeaderValue)
+			// 与 copyHeaders 一致：值中的 {client_header:xxx} 替换为客户端请求头实际值；
+			// 统一在客户端原始请求头上查找，避免取到本函数刚覆盖的 Authorization（渠道 Key）
+			value := clientHeaderPlaceholder.ReplaceAllStringFunc(h.HeaderValue, func(placeholder string) string {
+				return c.Request.Header.Get(placeholder[len("{client_header:") : len(placeholder)-1])
+			})
+			req.Header.Set(h.HeaderKey, value)
 		}
 	}
 }

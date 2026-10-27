@@ -121,6 +121,13 @@ func streamLog(c *gin.Context) {
 	logChan := op.RelayLogSubscribe()
 	defer op.RelayLogUnsubscribe(logChan)
 
+	// 立即写出一条 SSE 注释并 Flush：连接建立后若长时间没有日志，空流会被反向代理缓冲，
+	// 客户端迟迟收不到响应头之外的数据甚至判定超时；先发字节让代理立刻转发
+	if _, err := c.Writer.Write([]byte(": connected\n\n")); err != nil {
+		return
+	}
+	c.Writer.Flush()
+
 	ctx := c.Request.Context()
 
 	for {

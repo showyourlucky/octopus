@@ -233,6 +233,9 @@
                 "expireAt": "過期日期",
                 "selectDate": "選擇日期",
                 "neverExpire": "永不過期",
+                "apiKey": "Key 值",
+                "apiKeyPlaceholder": "留空自動產生",
+                "apiKeyKeepPlaceholder": "留空保持不變",
                 "modelAccessType": "模型存取類型",
                 "modelAccess": {
                     "group": "分組模型",
@@ -518,7 +521,11 @@
             "attempts": "次嘗試",
             "success": "成功",
             "failed": "失敗",
-            "tokenSpeed": "輸出速度"
+            "tokenSpeed": "輸出速度",
+            "cacheHit": "快取命中",
+            "cacheRead": "快取讀取",
+            "cacheWrite": "快取寫入",
+            "reasoningEffort": "思考等級"
         },
         "filter": {
             "group": "分組",
@@ -537,7 +544,10 @@
         "active": {
             "title": "進行中 ({count})",
             "waiting": "等待供應源…",
-            "outputChars": "已輸出 {count} 字元"
+            "outputChars": "已輸出 {count} 字元",
+            "firstToken": "已出首字",
+            "retrying": "重試中",
+            "pending": "等待回應"
         }
     },
     "channel": {
@@ -608,11 +618,14 @@
         "create": {
             "dialogTitle": "建立新供應源",
             "submit": "建立供應源",
-            "submitting": "建立中..."
+            "submitting": "建立中...",
+            "createFailed": "建立供應源失敗"
         },
         "form": {
             "add": "新增",
             "batchImport": "批次匯入",
+            "preset": "供應商預設",
+            "presetPlaceholder": "選擇預設一鍵填充",
             "name": "供應源名稱",
             "type": "供應源類型",
             "baseUrls": "Base URLs",
@@ -722,8 +735,6 @@
             "preview": "預覽",
             "cancel": "取消",
             "addToForm": "新增到表單"
-        },
-        "preset": "供應商預設",
-        "presetPlaceholder": "選擇預設一鍵填充"
+        }
     }
 }

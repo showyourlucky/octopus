@@ -83,9 +83,9 @@ export function useAPIKeyDashboardStats() {
 }
 
 /**
- * 创建 API Key 请求
+ * 创建 API Key 请求（api_key 可选：留空由服务端自动生成）
  */
-export type CreateAPIKeyRequest = Omit<APIKey, 'id' | 'api_key'> & { enabled?: boolean };
+export type CreateAPIKeyRequest = Omit<APIKey, 'id' | 'api_key'> & { api_key?: string; enabled?: boolean };
 
 /**
  * 更新 API Key 请求

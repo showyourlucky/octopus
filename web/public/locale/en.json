@@ -233,6 +233,9 @@
                 "expireAt": "Expire Date",
                 "selectDate": "Select date",
                 "neverExpire": "Never Expire",
+                "apiKey": "Key Value",
+                "apiKeyPlaceholder": "Leave empty to auto-generate",
+                "apiKeyKeepPlaceholder": "Leave empty to keep unchanged",
                 "modelAccessType": "Model Access",
                 "modelAccess": {
                     "group": "Group Models",
@@ -518,7 +521,11 @@
             "attempts": "attempts",
             "success": "Success",
             "failed": "Failed",
-            "tokenSpeed": "Output Speed"
+            "tokenSpeed": "Output Speed",
+            "cacheHit": "Cache Hit",
+            "cacheRead": "Cache read",
+            "cacheWrite": "Cache write",
+            "reasoningEffort": "Reasoning effort"
         },
         "filter": {
             "group": "Group",
@@ -537,7 +544,10 @@
         "active": {
             "title": "Active ({count})",
             "waiting": "Waiting for channel…",
-            "outputChars": "{count} chars out"
+            "outputChars": "{count} chars out",
+            "firstToken": "First token",
+            "retrying": "Retrying",
+            "pending": "Pending"
         }
     },
     "channel": {
@@ -608,11 +618,14 @@
         "create": {
             "dialogTitle": "Create New Channel",
             "submit": "Create Channel",
-            "submitting": "Creating..."
+            "submitting": "Creating...",
+            "createFailed": "Failed to create channel"
         },
         "form": {
             "add": "Add",
             "batchImport": "Batch Import",
+            "preset": "Provider Preset",
+            "presetPlaceholder": "Pick a preset to autofill",
             "name": "Channel Name",
             "type": "Channel Type",
             "baseUrls": "Base URLs",
@@ -722,8 +735,6 @@
             "preview": "Preview",
             "cancel": "Cancel",
             "addToForm": "Add to Form"
-        },
-        "preset": "Provider Preset",
-        "presetPlaceholder": "Pick a preset to autofill"
+        }
     }
 }

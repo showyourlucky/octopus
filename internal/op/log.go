@@ -104,9 +104,10 @@ func relayLogFlushToDB(ctx context.Context) error {
 
 	relayLogCacheLock.Lock()
 	if len(relayLogCache) >= flushedUpto {
-		relayLogCache = relayLogCache[flushedUpto:]
-	} else {
-		relayLogCache = relayLogCache[:0]
+		// 重建底层数组而不是 reslice，避免已落库条目的大体积 Request/Response 仍被底层数组引用、延迟释放
+		remaining := make([]model.RelayLog, len(relayLogCache)-flushedUpto, relayLogMaxSize)
+		copy(remaining, relayLogCache[flushedUpto:])
+		relayLogCache = remaining
 	}
 	if len(relayLogCache) == 0 {
 		relayLogCache = make([]model.RelayLog, 0, relayLogMaxSize)
@@ -136,9 +137,12 @@ func RelayLogAdd(ctx context.Context, relayLog model.RelayLog) error {
 			return relayLogFlushToDB(ctx)
 		}
 		// 如果未启用日志保存，移除最旧的日志，保留最新的日志用于实时查询
+		// 重建底层数组而不是 reslice，避免旧日志的 Request/Response 内容持续被底层数组引用导致内存无法回收
 		keepSize := maxSize / 2
 		if len(relayLogCache) > keepSize {
-			relayLogCache = relayLogCache[len(relayLogCache)-keepSize:]
+			newCache := make([]model.RelayLog, keepSize, maxSize)
+			copy(newCache, relayLogCache[len(relayLogCache)-keepSize:])
+			relayLogCache = newCache
 		}
 	}
 	relayLogCacheLock.Unlock()
@@ -164,10 +168,13 @@ func RelayLogSaveDBTask(ctx context.Context) error {
 	}
 
 	// 如果未启用日志保存，检查缓存大小，如果超过限制则清理旧日志
+	// 同样重建底层数组，原因同上
 	relayLogCacheLock.Lock()
 	if len(relayLogCache) > relayLogMaxSizeNoDB {
 		keepSize := relayLogMaxSizeNoDB / 2
-		relayLogCache = relayLogCache[len(relayLogCache)-keepSize:]
+		newCache := make([]model.RelayLog, keepSize, relayLogMaxSizeNoDB)
+		copy(newCache, relayLogCache[len(relayLogCache)-keepSize:])
+		relayLogCache = newCache
 	}
 	relayLogCacheLock.Unlock()
 
@@ -185,6 +192,9 @@ func relayLogCleanup(ctx context.Context) error {
 	}
 
 	cutoffTime := time.Now().Add(-time.Duration(keepPeriod) * 24 * time.Hour).Unix()
+	// 与 flush/清空互斥，避免清理期间并发落库或复活数据
+	relayLogFlushLock.Lock()
+	defer relayLogFlushLock.Unlock()
 	return db.GetDB().WithContext(ctx).Where("time < ?", cutoffTime).Delete(&model.RelayLog{}).Error
 }
 
@@ -260,10 +270,17 @@ func RelayLogList(ctx context.Context, startTime, endTime *int, page, pageSize i
 }
 
 func RelayLogClear(ctx context.Context) error {
+	// 全程持 flush 锁：清空不能夹在 flush 的「拷贝批次」和「裁剪缓存」之间，
+	// 否则 flush 会把已删除的日志重新写回数据库（复活），或把清空后新产生的未落库日志误裁掉。
+	// 锁内先清缓存再删库：清库期间并发 Add 的新日志留在缓存里等下轮 flush，不会丢
+	relayLogFlushLock.Lock()
+	defer relayLogFlushLock.Unlock()
+
 	relayLogCacheLock.Lock()
 	relayLogCache = make([]model.RelayLog, 0, relayLogMaxSize)
 	relayLogCacheLock.Unlock()
-	if err := db.GetDB().WithContext(ctx).Where("1 = 1").Delete(&model.RelayLog{}).Error; err != nil {
+
+	if err := db.GetDB().WithContext(ctx).Session(&gorm.Session{AllowGlobalUpdate: true}).Delete(&model.RelayLog{}).Error; err != nil {
 		return err
 	}
 	return db.Vacuum()

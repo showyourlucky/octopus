@@ -35,38 +35,61 @@ function ActiveRequestsSection() {
                 {t('active.title', { count: active.length })}
             </div>
             <div className="space-y-1.5">
-                {active.map((r) => (
-                    <div key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-background/60 px-3 py-2 text-xs">
-                        <span className="font-medium">{r.model}</span>
-                        <span className="text-muted-foreground">{r.group_name}</span>
-                        {r.channel_name && (
+                {active.map((r) => {
+                    const gotFirstToken = !!r.first_token_at;
+                    const retrying = (r.attempt_num ?? 0) > 1;
+                    return (
+                        <div key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-background/60 px-3 py-2 text-xs">
+                            <span className="font-medium">{r.model}</span>
+                            <span className="text-muted-foreground">{r.group_name}</span>
+                            {r.channel_name && (
+                                <span className="text-muted-foreground">
+                                    {r.channel_name}
+                                    {r.channel_key_remark ? ` · ${r.channel_key_remark}` : ''}
+                                    {r.target_model ? ` → ${r.target_model}` : ''}
+                                </span>
+                            )}
+                            {!r.channel_name && (
+                                <span className="text-muted-foreground">{t('active.waiting')}</span>
+                            )}
                             <span className="text-muted-foreground">
-                                {r.channel_name}{r.target_model ? ` → ${r.target_model}` : ''}
+                                {r.elapsed_seconds.toFixed(1)}s
                             </span>
-                        )}
-                        {!r.channel_name && (
-                            <span className="text-muted-foreground">{t('active.waiting')}</span>
-                        )}
-                        <span className="text-muted-foreground">
-                            {r.elapsed_seconds.toFixed(1)}s
-                        </span>
-                        {r.streaming && r.output_chars > 0 && (
-                            <span className="text-muted-foreground">
-                                {t('active.outputChars', { count: r.output_chars })}
-                            </span>
-                        )}
-                        {r.streaming && (
-                            <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] text-primary">
-                                stream
-                            </span>
-                        )}
-                        {r.api_key_name && (
-                            <span className="ml-auto truncate text-muted-foreground" title={r.api_key_name}>
-                                {r.api_key_name}
-                            </span>
-                        )}
-                    </div>
-                ))}
+                            {r.streaming && r.output_chars > 0 && (
+                                <span className="text-muted-foreground">
+                                    {t('active.outputChars', { count: r.output_chars })}
+                                </span>
+                            )}
+                            {/* 状态语义色：绿=已出首字，红=第 2 轮及以后的重试中，灰=首轮等待 */}
+                            {gotFirstToken ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-600 dark:text-emerald-400">
+                                    <Check className="size-3" />
+                                    {t('active.firstToken')}
+                                </span>
+                            ) : retrying ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-destructive/15 px-2 py-0.5 text-[10px] text-destructive">
+                                    <Loader2 className="size-3 animate-spin" />
+                                    {t('active.retrying')}
+                                </span>
+                            ) : r.channel_name ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
+                                    <Loader2 className="size-3 animate-spin" />
+                                    {t('active.pending')}
+                                </span>
+                            ) : null}
+                            {r.streaming && (
+                                <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] text-primary">
+                                    stream
+                                </span>
+                            )}
+                            {r.api_key_name && (
+                                <span className="ml-auto truncate text-muted-foreground" title={r.api_key_name}>
+                                    {r.api_key_name}
+                                </span>
+                            )}
+                        </div>
+                    );
+                })}
             </div>
         </div>
     );

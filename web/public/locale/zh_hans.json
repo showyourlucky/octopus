@@ -233,6 +233,9 @@
                 "expireAt": "过期日期",
                 "selectDate": "选择日期",
                 "neverExpire": "永不过期",
+                "apiKey": "Key 值",
+                "apiKeyPlaceholder": "留空自动生成",
+                "apiKeyKeepPlaceholder": "留空保持不变",
                 "modelAccessType": "模型访问类型",
                 "modelAccess": {
                     "group": "分组模型",
@@ -518,7 +521,11 @@
             "attempts": "次尝试",
             "success": "成功",
             "failed": "失败",
-            "tokenSpeed": "输出速度"
+            "tokenSpeed": "输出速度",
+            "cacheHit": "缓存命中",
+            "cacheRead": "缓存读",
+            "cacheWrite": "缓存写",
+            "reasoningEffort": "思考等级"
         },
         "filter": {
             "group": "分组",
@@ -537,7 +544,10 @@
         "active": {
             "title": "进行中 ({count})",
             "waiting": "等待渠道…",
-            "outputChars": "已输出 {count} 字符"
+            "outputChars": "已输出 {count} 字符",
+            "firstToken": "已出首字",
+            "retrying": "重试中",
+            "pending": "等待响应"
         }
     },
     "channel": {
@@ -608,11 +618,14 @@
         "create": {
             "dialogTitle": "创建新渠道",
             "submit": "创建渠道",
-            "submitting": "创建中..."
+            "submitting": "创建中...",
+            "createFailed": "创建渠道失败"
         },
         "form": {
             "add": "添加",
             "batchImport": "批量导入",
+            "preset": "服务商预设",
+            "presetPlaceholder": "选择预设一键填充",
             "name": "渠道名称",
             "type": "渠道类型",
             "baseUrls": "Base URLs",
@@ -722,8 +735,6 @@
             "preview": "预览",
             "cancel": "取消",
             "addToForm": "添加到表单"
-        },
-        "preset": "服务商预设",
-        "presetPlaceholder": "选择预设一键填充"
+        }
     }
 }

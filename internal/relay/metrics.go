@@ -176,6 +176,15 @@ func (m *RelayMetrics) saveLog(ctx context.Context, err error, duration time.Dur
 		relayLog.InputTokens = int(m.LLMResponse.Usage.PromptTokens)
 		relayLog.OutputTokens = int(m.LLMResponse.Usage.CompletionTokens)
 		relayLog.Cost = m.Stats.InputCost + m.Stats.OutputCost
+		if details := m.LLMResponse.Usage.PromptTokensDetails; details != nil {
+			relayLog.CacheReadTokens = int(details.CachedTokens)
+			relayLog.CacheWriteTokens = int(details.WriteCachedTokens + details.WriteCached5MinTokens + details.WriteCached1HourTokens)
+		}
+	}
+
+	// 思考等级（入站转换器解析 reasoning_effort 后随统一请求带上）
+	if m.LLMRequest != nil {
+		relayLog.ReasoningEffort = m.LLMRequest.ReasoningEffort
 	}
 
 	// 请求内容

@@ -106,6 +106,108 @@ func TestHasRawEventContent(t *testing.T) {
 	if !hasRawEventContent(chat, ev) {
 		t.Errorf("tool_calls event should have content")
 	}
+	// 空 tool_calls 数组只是占位，不算有效内容
+	ev = &httpclient.StreamEvent{Data: []byte(`{"choices":[{"delta":{"tool_calls":[]}}]}`)}
+	if hasRawEventContent(chat, ev) {
+		t.Errorf("empty tool_calls array should not have content")
+	}
+	// 仅 finish_reason 不算有效内容（终态由空响应检测处理）
+	ev = &httpclient.StreamEvent{Data: []byte(`{"choices":[{"delta":{},"finish_reason":"stop"}]}`)}
+	if hasRawEventContent(chat, ev) {
+		t.Errorf("finish_reason-only event should not have content")
+	}
+	// 非首个 choice 的增量也算有效内容
+	ev = &httpclient.StreamEvent{Data: []byte(`{"choices":[{"delta":{"role":"assistant"}},{"index":1,"delta":{"content":"hi"}}]}`)}
+	if !hasRawEventContent(chat, ev) {
+		t.Errorf("content in second choice should have content")
+	}
+	// logprobs 采样明细算有效内容
+	ev = &httpclient.StreamEvent{Data: []byte(`{"choices":[{"delta":{"content":""},"logprobs":{"content":[{"token":"hi"}]}}]}`)}
+	if !hasRawEventContent(chat, ev) {
+		t.Errorf("logprobs content should have content")
+	}
+	// 顶层 citations 算有效内容
+	ev = &httpclient.StreamEvent{Data: []byte(`{"choices":[{"delta":{"role":"assistant"}}],"citations":["https://x"]}`)}
+	if !hasRawEventContent(chat, ev) {
+		t.Errorf("citations should have content")
+	}
+	// 音频增量（对象）算有效内容
+	ev = &httpclient.StreamEvent{Data: []byte(`{"choices":[{"delta":{"audio":{"transcript":"hi"}}}]}`)}
+	if !hasRawEventContent(chat, ev) {
+		t.Errorf("audio delta should have content")
+	}
+
+	anthropic := InboundTypeAnthropic
+	// 非空 text_delta 算有效内容
+	ev = &httpclient.StreamEvent{Data: []byte(`{"type":"content_block_delta","delta":{"type":"text_delta","text":"hi"}}`)}
+	if !hasRawEventContent(anthropic, ev) {
+		t.Errorf("anthropic text delta should have content")
+	}
+	// 空 text_delta 只是占位，不算有效内容
+	ev = &httpclient.StreamEvent{Data: []byte(`{"type":"content_block_delta","delta":{"type":"text_delta","text":""}}`)}
+	if hasRawEventContent(anthropic, ev) {
+		t.Errorf("anthropic empty text delta should not have content")
+	}
+	// 空 thinking_delta / signature_delta / input_json_delta 不算有效内容
+	ev = &httpclient.StreamEvent{Data: []byte(`{"type":"content_block_delta","delta":{"type":"thinking_delta","thinking":""}}`)}
+	if hasRawEventContent(anthropic, ev) {
+		t.Errorf("anthropic empty thinking delta should not have content")
+	}
+	ev = &httpclient.StreamEvent{Data: []byte(`{"type":"content_block_delta","delta":{"type":"signature_delta","signature":""}}`)}
+	if hasRawEventContent(anthropic, ev) {
+		t.Errorf("anthropic empty signature delta should not have content")
+	}
+	ev = &httpclient.StreamEvent{Data: []byte(`{"type":"content_block_delta","delta":{"type":"input_json_delta","partial_json":""}}`)}
+	if hasRawEventContent(anthropic, ev) {
+		t.Errorf("anthropic empty input_json delta should not have content")
+	}
+	// 非空 input_json_delta（工具调用）算有效内容
+	ev = &httpclient.StreamEvent{Data: []byte(`{"type":"content_block_delta","delta":{"type":"input_json_delta","partial_json":"{\"a\":1}"}}`)}
+	if !hasRawEventContent(anthropic, ev) {
+		t.Errorf("anthropic non-empty input_json delta should have content")
+	}
+	// message_start / content_block_start / message_delta 维持启动事件语义
+	for _, data := range []string{
+		`{"type":"message_start","message":{"role":"assistant"}}`,
+		`{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
+		`{"type":"message_delta","delta":{"stop_reason":"end_turn"}}`,
+	} {
+		ev = &httpclient.StreamEvent{Data: []byte(data)}
+		if hasRawEventContent(anthropic, ev) {
+			t.Errorf("anthropic event %s should not have content", data)
+		}
+	}
+
+	responses := InboundTypeOpenAIResponse
+	// 非空 output_text.delta 算有效内容
+	ev = &httpclient.StreamEvent{Data: []byte(`{"type":"response.output_text.delta","delta":"hi"}`)}
+	if !hasRawEventContent(responses, ev) {
+		t.Errorf("responses text delta should have content")
+	}
+	// 空 output_text.delta 不算有效内容
+	ev = &httpclient.StreamEvent{Data: []byte(`{"type":"response.output_text.delta","delta":""}`)}
+	if hasRawEventContent(responses, ev) {
+		t.Errorf("responses empty text delta should not have content")
+	}
+	// 推理摘要 / 拒答增量算有效内容
+	ev = &httpclient.StreamEvent{Data: []byte(`{"type":"response.reasoning_summary_text.delta","delta":"thinking"}`)}
+	if !hasRawEventContent(responses, ev) {
+		t.Errorf("responses reasoning summary delta should have content")
+	}
+	ev = &httpclient.StreamEvent{Data: []byte(`{"type":"response.refusal.delta","delta":"no"}`)}
+	if !hasRawEventContent(responses, ev) {
+		t.Errorf("responses refusal delta should have content")
+	}
+	// 结构类事件算有效内容
+	ev = &httpclient.StreamEvent{Data: []byte(`{"type":"response.output_item.added","item":{"type":"message"}}`)}
+	if !hasRawEventContent(responses, ev) {
+		t.Errorf("responses output_item.added should have content")
+	}
+	// created/in_progress 维持启动事件语义
+	ev = &httpclient.StreamEvent{Data: []byte(`{"type":"response.created","response":{}}`)}
+	if hasRawEventContent(responses, ev) {
+		t.Errorf("responses created should not have content")
+	}
 }
 
 func TestExtractUsage(t *testing.T) {
