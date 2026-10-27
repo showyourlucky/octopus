@@ -10,17 +10,20 @@ import (
 	"strconv"
 	"strings"
 
+	"time"
+
 	"github.com/gin-gonic/gin"
 )
 
 func StaticEmbed(urlPrefix string, embedFS fs.FS) gin.HandlerFunc {
-	fs := http.FS(embedFS)
-	return static(urlPrefix, fs)
+	// 启动时把全部可压缩静态资源预压缩一次并缓存，
+	// 请求时直接回发缓存结果，避免每次请求实时压缩造成的堆峰值与 CPU 开销。
+	return static(urlPrefix, http.FS(embedFS), buildGzipCache(embedFS))
 }
 
 func StaticLocal(urlPrefix string, localPath string) gin.HandlerFunc {
-	fs := http.Dir(localPath)
-	return static(urlPrefix, fs)
+	// 本地目录（开发模式）不预压缩，请求时仍走实时压缩。
+	return static(urlPrefix, http.Dir(localPath), nil)
 }
 
 // 可压缩的内容类型（按扩展名判断）
@@ -36,7 +39,51 @@ var gzipableExts = map[string]bool{
 	".map":  true,
 }
 
-func static(urlPrefix string, fileSystem http.FileSystem) gin.HandlerFunc {
+// gzipCacheEntry 预压缩缓存条目：压缩后的完整字节 + 原始文件信息（供 ServeContent 计算 Content-Length）。
+type gzipCacheEntry struct {
+	data    []byte
+	name    string
+	modTime time.Time
+}
+
+// buildGzipCache 遍历文件系统，把所有可压缩文件压缩一次后按路径缓存。
+// 返回 nil 表示没有可缓存内容（或遍历失败），请求时回退到实时压缩。
+func buildGzipCache(embedFS fs.FS) map[string]*gzipCacheEntry {
+	cache := make(map[string]*gzipCacheEntry)
+	err := fs.WalkDir(embedFS, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		if !gzipableExts[strings.ToLower(path.Ext(p))] {
+			return nil
+		}
+		data, err := fs.ReadFile(embedFS, p)
+		if err != nil {
+			return nil // 单个文件读取失败不影响其余文件的缓存
+		}
+		var buf bytes.Buffer
+		gz := gzip.NewWriter(&buf)
+		if _, err := gz.Write(data); err != nil {
+			return nil
+		}
+		if err := gz.Close(); err != nil {
+			return nil
+		}
+		st, err := d.Info()
+		if err != nil {
+			return nil
+		}
+		// 路径统一加前导 "/"，与 static() 里的 name 口径一致
+		cache["/"+p] = &gzipCacheEntry{data: buf.Bytes(), name: d.Name(), modTime: st.ModTime()}
+		return nil
+	})
+	if err != nil || len(cache) == 0 {
+		return nil
+	}
+	return cache
+}
+
+func static(urlPrefix string, fileSystem http.FileSystem, gzipCache map[string]*gzipCacheEntry) gin.HandlerFunc {
 	fileserver := http.FileServer(fileSystem)
 	if urlPrefix != "" {
 		fileserver = http.StripPrefix(urlPrefix, fileserver)
@@ -75,6 +122,13 @@ func static(urlPrefix string, fileSystem http.FileSystem) gin.HandlerFunc {
 		// 客户端支持 gzip 且文件类型可压缩时，返回 gzip 压缩版本。
 		c.Header("Vary", "Accept-Encoding")
 		if acceptsEncoding(c.GetHeader("Accept-Encoding"), "gzip") && gzipableExts[strings.ToLower(path.Ext(name))] {
+			// 预压缩缓存命中：直接回发缓存的压缩字节，不再实时压缩。
+			if entry, ok := gzipCache[name]; ok {
+				c.Header("Content-Encoding", "gzip")
+				http.ServeContent(c.Writer, c.Request, entry.name, entry.modTime, bytes.NewReader(entry.data))
+				c.Abort()
+				return
+			}
 			data, err := io.ReadAll(f)
 			if err == nil {
 				var buf bytes.Buffer
@@ -90,16 +144,6 @@ func static(urlPrefix string, fileSystem http.FileSystem) gin.HandlerFunc {
 					}
 				}
 			}
-			// 压缩失败则回退到普通方式（文件指针已读完，需重新打开）。
-			if f2, err := fileSystem.Open(name); err == nil {
-				defer f2.Close()
-				if st2, err := f2.Stat(); err == nil && !st2.IsDir() {
-					http.ServeContent(c.Writer, c.Request, st2.Name(), st2.ModTime(), f2)
-					c.Abort()
-					return
-				}
-			}
-			return
 		}
 
 		fileserver.ServeHTTP(c.Writer, c.Request)
