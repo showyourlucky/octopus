@@ -9,6 +9,7 @@ import (
 
 	"github.com/bestruirui/octopus/internal/model"
 	"github.com/bestruirui/octopus/internal/op"
+	"github.com/bestruirui/octopus/internal/utils/log"
 	"github.com/dlclark/regexp2"
 )
 
@@ -23,6 +24,15 @@ func FetchModels(ctx context.Context, request model.Channel) ([]string, error) {
 		fetchModel, err = fetchAnthropicModels(client, ctx, request)
 	case model.OutboundTypeGemini:
 		fetchModel, err = fetchGeminiModels(client, ctx, request)
+	case model.OutboundTypeSystemOne, model.OutboundTypeCloudflareWorkersAI:
+		// 决策模型上游不一定提供标准 /models 端点：能拉到就直接用，拉不到
+		// （404 / 非 JSON / 网络错误）静默降级为空列表，模型名仍可手填，
+		// 避免「刷新模型」被这类渠道打成报错。
+		fetchModel, err = fetchOpenAIModels(client, ctx, request)
+		if err != nil {
+			log.Debugf("decision channel %s fetch models failed, treat as empty: %v", request.Name, err)
+			fetchModel, err = make([]string, 0), nil
+		}
 	default:
 		fetchModel, err = fetchOpenAIModels(client, ctx, request)
 	}

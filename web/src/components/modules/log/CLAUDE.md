@@ -12,3 +12,8 @@
 - Key 备注存在时显示为 `备注 / key_id=xxx`；没有备注时仍显示 `key_id=xxx`。
 - 单次尝试日志也要在卡片渠道 Badge 和详情诊断区显示 Key 信息，不要只在多次重试 Tooltip 里展示。
 - 日志详情诊断区的渲染条件必须包含 `hasAttemptDetails`；单次成功请求通常没有错误也没有重试，但仍需要展开入口查看尝试明细和 Key 信息。
+
+## 估算用量标记
+
+- `relay_log.usage_estimated=true` 表示该条日志的 token 是本地估算（决策模型等上游不回 usage 时按请求体计数），输入 token 旁必须显示「估算 / Est.」小标签，避免被当成上游真实计费依据。
+- 该标记只由后端 `RelayMetrics.UsageEstimated` 写入，前端不要自行推断。

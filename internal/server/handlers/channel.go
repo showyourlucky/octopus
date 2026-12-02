@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -29,6 +30,10 @@ func init() {
 		AddRoute(
 			router.NewRoute("/create", http.MethodPost).
 				Handle(createChannel),
+		).
+		AddRoute(
+			router.NewRoute("/copy", http.MethodPost).
+				Handle(copyChannel),
 		).
 		AddRoute(
 			router.NewRoute("/update", http.MethodPost).
@@ -73,6 +78,30 @@ func listChannel(c *gin.Context) {
 		channels[i].Stats = &stats
 	}
 	resp.Success(c, channels)
+}
+
+// copyChannel 复制渠道：请求体只带源渠道 ID 与新名称，其余配置由服务端从源渠道继承。
+// 放在服务端做（而不是前端把整份表单回填再提交），是为了让 Key 与各扩展字段的复制规则
+// 只有一处实现，前端改动字段时不必同步维护复制逻辑。
+func copyChannel(c *gin.Context) {
+	var req model.ChannelCopyRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		resp.Error(c, http.StatusBadRequest, resp.ErrInvalidJSON)
+		return
+	}
+	channel, err := op.ChannelCopy(req.ID, req.Name, c.Request.Context())
+	if err != nil {
+		// 名称不可用是用户输入问题，回 400 让前端直接提示，不要当成服务端故障写进 500。
+		if errors.Is(err, op.ErrChannelNameUnavailable) {
+			resp.Error(c, http.StatusBadRequest, err.Error())
+			return
+		}
+		resp.Error(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	stats := op.StatsChannelGet(channel.ID)
+	channel.Stats = &stats
+	resp.Success(c, channel)
 }
 
 func createChannel(c *gin.Context) {
@@ -206,8 +235,8 @@ func testChannelModel(c *gin.Context) {
 		resp.Error(c, http.StatusBadRequest, "渠道未启用，无法发起测试")
 		return
 	}
-	if !model.IsChatChannelType(channel.Type) {
-		resp.Error(c, http.StatusBadRequest, "当前第一版仅支持 Chat 类渠道测试")
+	if !isTestableChannelType(channel.Type) {
+		resp.Error(c, http.StatusBadRequest, "当前仅支持 Chat 类与决策类渠道测试")
 		return
 	}
 	if !channelContainsModel(channel, request.Model) {
@@ -243,6 +272,13 @@ func testChannelModel(c *gin.Context) {
 		return
 	}
 	resp.Success(c, result)
+}
+
+// isTestableChannelType 判断渠道类型是否支持管理端「模型测试」：
+// Chat 类发最小 Chat 请求，决策类（System One / Cloudflare Workers AI）发最小 System One 请求，
+// 与 relay.ProbeChannelModel 和前端 ModelTestDialog 白名单保持一致。
+func isTestableChannelType(channelType model.OutboundType) bool {
+	return model.IsChatChannelType(channelType) || model.IsDecisionChannelType(channelType)
 }
 
 func channelContainsModel(channel *model.Channel, modelName string) bool {

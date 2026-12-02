@@ -246,6 +246,8 @@ http://localhost:3000
 | OpenAI Images | `/images/generations`、`/images/edits`、`/images/variations` | `https://api.openai.com/v1` | `https://api.openai.com/v1/images/generations` |
 | Anthropic | `/messages` | `https://api.anthropic.com/v1` | `https://api.anthropic.com/v1/messages` |
 | Gemini | `/models/:model:generateContent` | `https://generativelanguage.googleapis.com/v1beta` | `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent` |
+| System One（决策模型） | `/systemone` | `https://api.typesafe.ai/v1` | `https://api.typesafe.ai/v1/systemone` |
+| Cloudflare Workers AI | `/run/:model`（模型名在路径里）；末尾 `/v1` 保留不动——「刷新模型」用的就是它，出站会在拼 `/run` 前自动去掉 | `https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/v1` | `https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/run/@cf/cloudflare/clef-flash` |
 
 > 💡 **提示**：填写 Base URL 时无需包含具体的 API 端点路径，程序会自动处理。
 

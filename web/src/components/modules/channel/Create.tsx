@@ -8,7 +8,7 @@ import {
 import { useCreateChannel, ChannelType, AutoGroupType } from '@/api/endpoints/channel';
 import { useTranslations } from 'next-intl';
 import { toast } from '@/components/common/Toast';
-import { ChannelForm, type ChannelFormData, DEFAULT_BASE_URLS, DEFAULT_KEY_LOAD_BALANCE_MODE } from './Form';
+import { ChannelForm, hasPlaceholderAccountId, type ChannelFormData, DEFAULT_BASE_URLS, DEFAULT_KEY_LOAD_BALANCE_MODE } from './Form';
 
 export function CreateDialogContent() {
     const { setIsOpen } = useMorphingDialog();
@@ -37,6 +37,8 @@ export function CreateDialogContent() {
         auto_enable_delay_min: 1440,
         auto_enable_backoff_max_min: 43200,
         auto_enable_daily_time: '00:00',
+        decision_batch_size: 0,
+        endpoint_path: '',
     });
     const t = useTranslations('channel.create');
 
@@ -53,6 +55,11 @@ export function CreateDialogContent() {
             .map((h) => ({ header_key: h.header_key.trim(), header_value: h.header_value }))
             .filter((h) => h.header_key && h.header_value !== '');
 
+        // Cloudflare Workers AI 的账号 ID 还没替换成真实值时不允许提交。
+        if (hasPlaceholderAccountId(formData)) {
+            toast.error(t('cloudflareAccountIdRequired'));
+            return;
+        }
         const channelProxy = formData.channel_proxy.trim();
         const paramOverride = formData.param_override.trim();
         createChannel.mutate(
@@ -80,6 +87,8 @@ export function CreateDialogContent() {
                 auto_enable_delay_min: formData.auto_enable_delay_min,
                 auto_enable_backoff_max_min: formData.auto_enable_backoff_max_min,
                 auto_enable_daily_time: formData.auto_enable_daily_time,
+                decision_batch_size: formData.decision_batch_size,
+                endpoint_path: formData.endpoint_path.trim(),
             },
             {
                 onSuccess: () => {
@@ -107,6 +116,8 @@ export function CreateDialogContent() {
                         auto_enable_delay_min: 1440,
                         auto_enable_backoff_max_min: 43200,
                         auto_enable_daily_time: '00:00',
+                        decision_batch_size: 0,
+                        endpoint_path: '',
                     });
                     setIsOpen(false);
                 },

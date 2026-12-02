@@ -5,14 +5,16 @@ import {
     MorphingDialogContent,
 } from '@/components/ui/morphing-dialog';
 import { useState } from 'react';
-import { CheckCircle2, DollarSign, FlaskConical, Key, Layers, MessageSquare, XCircle } from 'lucide-react';
+import { CheckCircle2, Copy, DollarSign, FlaskConical, Key, Layers, MessageSquare, XCircle } from 'lucide-react';
 import { type StatsMetricsFormatted } from '@/api/endpoints/stats';
-import { type Channel, useEnableChannel } from '@/api/endpoints/channel';
+import { ChannelType, isDecisionChannelType, type Channel, useEnableChannel } from '@/api/endpoints/channel';
 import { CardContent } from './CardContent';
 import { ModelTestDialog } from './ModelTestDialog';
+import { CopyChannelDialog } from './CopyChannelDialog';
 import { useTranslations } from 'next-intl';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/animate-ui/components/animate/tooltip';
 import { Switch } from '@/components/ui/switch';
+import { Badge } from '@/components/ui/badge';
 import { toast } from '@/components/common/Toast';
 import { Button } from '@/components/ui/button';
 
@@ -24,6 +26,8 @@ export function Card({ channel, stats, layout = 'grid' }: { channel: Channel; st
     const tModelTest = useTranslations('channel.modelTest');
     const enableChannel = useEnableChannel();
     const [modelTestOpen, setModelTestOpen] = useState(false);
+    // 复制渠道弹层：只提交新名称，其余配置由服务端继承
+    const [copyOpen, setCopyOpen] = useState(false);
     const isListLayout = layout === 'list';
 
     const splitModels = (models: string) =>
@@ -58,12 +62,25 @@ export function Card({ channel, stats, layout = 'grid' }: { channel: Channel; st
                 <MorphingDialogTrigger className="w-full">
                     <article className="flex flex-col gap-4 rounded-3xl border border-border bg-card text-card-foreground p-4 transition-all duration-300">
                     <header className="relative flex items-center justify-between gap-2">
-                        <Tooltip side="top" sideOffset={10} align="center">
-                            <TooltipTrigger asChild>
-                                <h3 className="text-lg font-bold truncate min-w-0">{channel.name}</h3>
-                            </TooltipTrigger>
-                            <TooltipContent key={channel.name}>{channel.name}</TooltipContent>
-                        </Tooltip>
+                        <div className="flex min-w-0 items-center gap-2">
+                            <Tooltip side="top" sideOffset={10} align="center">
+                                <TooltipTrigger asChild>
+                                    <h3 className="text-lg font-bold truncate min-w-0">{channel.name}</h3>
+                                </TooltipTrigger>
+                                <TooltipContent key={channel.name}>{channel.name}</TooltipContent>
+                            </Tooltip>
+                            {/* 决策渠道徽标：这类渠道只接 /v1/systemone，标出来避免误加进对话分组 */}
+                            {isDecisionChannelType(channel.type) && (
+                                <Tooltip side="top" sideOffset={10} align="center">
+                                    <TooltipTrigger asChild>
+                                        <Badge variant="outline" className="shrink-0 border-amber-500/40 bg-amber-500/10 text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                                            {t('decisionBadge')}
+                                        </Badge>
+                                    </TooltipTrigger>
+                                    <TooltipContent>{tForm(channel.type === ChannelType.SystemOne ? 'typeSystemOne' : 'typeCloudflareWorkersAI')}</TooltipContent>
+                                </Tooltip>
+                            )}
+                        </div>
                         <div className="flex shrink-0 items-center gap-2">
                             <Tooltip side="top" sideOffset={10} align="center">
                                 <TooltipTrigger asChild>
@@ -81,6 +98,23 @@ export function Card({ channel, stats, layout = 'grid' }: { channel: Channel; st
                                     </Button>
                                 </TooltipTrigger>
                                 <TooltipContent>{tModelTest('tooltip')}</TooltipContent>
+                            </Tooltip>
+                            <Tooltip side="top" sideOffset={10} align="center">
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-8 w-8"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setCopyOpen(true);
+                                        }}
+                                    >
+                                        <Copy className="size-4" />
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>{t('copyTooltip')}</TooltipContent>
                             </Tooltip>
                             <Switch
                                 checked={channel.enabled}
@@ -182,6 +216,7 @@ export function Card({ channel, stats, layout = 'grid' }: { channel: Channel; st
                 </MorphingDialogContainer>
             </MorphingDialog>
             <ModelTestDialog channel={channel} open={modelTestOpen} onOpenChange={setModelTestOpen} />
+            <CopyChannelDialog channel={channel} open={copyOpen} onOpenChange={setCopyOpen} />
         </>
     );
 }

@@ -39,6 +39,10 @@ type RelayMetrics struct {
 	// 管理端渠道测试没有平台 API Key，日志需要固定名称且不能计入 API Key 维度统计。
 	SkipAPIKeyStats   bool
 	RequestAPIKeyName string
+
+	// UsageEstimated 标记本次请求的 usage 是本地估算（上游没回 usage），
+	// 落库到 relay 日志的 usage_estimated，便于区分真实计费与兜底统计。
+	UsageEstimated bool
 }
 
 func NewRelayMetrics(apiKeyID int, requestModel string, req *llm.Request) *RelayMetrics {
@@ -158,6 +162,7 @@ func (m *RelayMetrics) saveLog(ctx context.Context, err error, duration time.Dur
 		UseTime:          int(duration.Milliseconds()),
 		Attempts:         attempts,
 		TotalAttempts:    len(attempts),
+		UsageEstimated:   m.UsageEstimated,
 	}
 
 	if m.RequestAPIKeyName != "" {

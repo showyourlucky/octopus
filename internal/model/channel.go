@@ -19,6 +19,8 @@ const (
 	OutboundTypeGemini
 	OutboundTypeVolcengine
 	OutboundTypeOpenAIEmbedding
+	OutboundTypeSystemOne
+	OutboundTypeCloudflareWorkersAI
 )
 
 // EmbeddingChannelTypes 定义支持 embedding 请求的 channel 类型集合
@@ -35,6 +37,12 @@ var ChatChannelTypes = map[OutboundType]bool{
 	OutboundTypeVolcengine:      true,
 }
 
+// DecisionChannelTypes 定义支持 System One 决策请求的 channel 类型集合
+var DecisionChannelTypes = map[OutboundType]bool{
+	OutboundTypeSystemOne:           true,
+	OutboundTypeCloudflareWorkersAI: true,
+}
+
 // IsEmbeddingChannelType 判断 channel 类型是否支持 embedding 请求
 func IsEmbeddingChannelType(channelType OutboundType) bool {
 	return EmbeddingChannelTypes[channelType]
@@ -43,6 +51,11 @@ func IsEmbeddingChannelType(channelType OutboundType) bool {
 // IsChatChannelType 判断 channel 类型是否支持 chat 请求
 func IsChatChannelType(channelType OutboundType) bool {
 	return ChatChannelTypes[channelType]
+}
+
+// IsDecisionChannelType 判断 channel 类型是否支持 System One 决策请求
+func IsDecisionChannelType(channelType OutboundType) bool {
+	return DecisionChannelTypes[channelType]
 }
 
 type AutoGroupType int
@@ -87,6 +100,21 @@ type Channel struct {
 	AutoEnableDelayMin      int    `json:"auto_enable_delay_min" gorm:"default:1440"`        // 固定延迟/退避基础延迟（分钟）
 	AutoEnableBackoffMaxMin int    `json:"auto_enable_backoff_max_min" gorm:"default:43200"` // 退避上限（分钟）
 	AutoEnableDailyTime     string `json:"auto_enable_daily_time" gorm:"default:'00:00'"`    // 每日定点 HH:MM（00:00–23:59）
+	// 决策渠道（System One / Cloudflare Workers AI）单批题目上限：0 表示不分批，整单直接发上游。
+	// 各平台单次可接受的题目数不同（16 / 64 / 无硬上限），因此按渠道配置；
+	// 分批时按「本轮锁定的那个渠道」自己的上限切分；组内最小非零值只用于判断整单要不要进
+	// 分批路径（组内存在吃不完整单的渠道时直发会吃 400，400 会计入 AutoBanKeyFailures）。
+	DecisionBatchSize int `json:"decision_batch_size" gorm:"default:0"`
+	// 端点路径覆盖：留空时用出站默认路径（System One = /systemone，CF = /run/{model}）。
+	// 用于接非标准挂载点的上游（例如 AutoTrust 的 /v1/decide、vLLM 自定义路径）。
+	// 注意：填了覆盖路径后，出站不再自动补 /v1 版本段，base_url 必须自己写全。
+	EndpointPath string `json:"endpoint_path" gorm:"type:varchar(255);default:''"`
+}
+
+// ChannelCopyRequest 渠道复制请求：只需源渠道 ID 与新名称，其余配置由服务端从源渠道继承。
+type ChannelCopyRequest struct {
+	ID   int    `json:"id" binding:"required"`
+	Name string `json:"name" binding:"required"`
 }
 
 type BaseUrl struct {
@@ -140,6 +168,8 @@ type ChannelUpdateRequest struct {
 	AutoEnableDelayMin      *int    `json:"auto_enable_delay_min,omitempty"`
 	AutoEnableBackoffMaxMin *int    `json:"auto_enable_backoff_max_min,omitempty"`
 	AutoEnableDailyTime     *string `json:"auto_enable_daily_time,omitempty"`
+	DecisionBatchSize       *int    `json:"decision_batch_size,omitempty"`
+	EndpointPath            *string `json:"endpoint_path,omitempty"`
 
 	KeysToAdd    []ChannelKeyAddRequest    `json:"keys_to_add,omitempty"`
 	KeysToUpdate []ChannelKeyUpdateRequest `json:"keys_to_update,omitempty"`

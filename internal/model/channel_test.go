@@ -78,3 +78,44 @@ func TestStripURLMarker(t *testing.T) {
 		}
 	}
 }
+
+// TestChannelCapabilitySetsAreDisjoint 守门三类请求能力集合必须互斥：
+// 同一个渠道类型不能既算 chat 又算 decision（或 embedding），否则 relay 的
+// 三路分发会在兼容性检查里出现「两个分支同时成立」的歧义。
+func TestChannelCapabilitySetsAreDisjoint(t *testing.T) {
+	all := map[OutboundType]string{
+		OutboundTypeOpenAIChat:          "OpenAIChat",
+		OutboundTypeOpenAIResponse:      "OpenAIResponse",
+		OutboundTypeAnthropic:           "Anthropic",
+		OutboundTypeGemini:              "Gemini",
+		OutboundTypeVolcengine:          "Volcengine",
+		OutboundTypeOpenAIEmbedding:     "OpenAIEmbedding",
+		OutboundTypeSystemOne:           "SystemOne",
+		OutboundTypeCloudflareWorkersAI: "CloudflareWorkersAI",
+	}
+	for typ, name := range all {
+		capabilities := 0
+		if IsChatChannelType(typ) {
+			capabilities++
+		}
+		if IsEmbeddingChannelType(typ) {
+			capabilities++
+		}
+		if IsDecisionChannelType(typ) {
+			capabilities++
+		}
+		if capabilities != 1 {
+			t.Errorf("渠道类型 %s(%d) 命中 %d 类能力，要求恰好命中 1 类", name, typ, capabilities)
+		}
+	}
+
+	// 反向断言：决策渠道绝不能被当成 chat 渠道兜底，chat 渠道也不能承接决策请求。
+	for _, typ := range []OutboundType{OutboundTypeSystemOne, OutboundTypeCloudflareWorkersAI} {
+		if IsChatChannelType(typ) || IsEmbeddingChannelType(typ) {
+			t.Errorf("决策渠道类型 %d 不应支持 chat / embedding", typ)
+		}
+	}
+	if IsDecisionChannelType(OutboundTypeOpenAIChat) || IsDecisionChannelType(OutboundTypeOpenAIEmbedding) {
+		t.Error("chat / embedding 渠道不应支持决策请求")
+	}
+}

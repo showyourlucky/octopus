@@ -45,6 +45,10 @@ type RelayLog struct {
 	Error             string           `json:"error"`                                    // 错误信息
 	Attempts          []ChannelAttempt `json:"attempts" gorm:"serializer:json"`          // 所有尝试记录
 	TotalAttempts     int              `json:"total_attempts"`                           // 总尝试次数
+	// UsageEstimated 标记本条日志的 token 用量是否为本地估算：
+	// 决策模型（System One）等上游不回 usage 时按请求体估算，金额同样为 0，
+	// 打标是为了让统计口径可区分，不要把估算值当成上游计费依据。
+	UsageEstimated bool `json:"usage_estimated"`
 }
 
 type RelayLogListFilter struct {

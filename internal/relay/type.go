@@ -4,6 +4,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/bestruirui/octopus/internal/conf"
 	dbmodel "github.com/bestruirui/octopus/internal/model"
@@ -90,6 +91,37 @@ type relayRequest struct {
 	// 注意：必须在 relay 层做此过滤而不是 handler 层——executeRelay 会通过 op.ChannelGet 从缓存
 	// 重新加载完整 channel，handler 层对 channel.Keys 的修改会被该重新加载彻底覆盖。
 	forceKeyID *int
+	// pinChannelID 用于 System One 分批请求：整单只允许走这一个决策渠道。
+	// 分批时同一份 state 的答案必须来自同一个上游，不能一批一个渠道，因此
+	// executeRelay 遇到非 pinChannelID 的候选直接跳过，且该渠道 Key 级重试
+	// 全部失败后不再切换到其他渠道（仅保留渠道内的多 Key 重试）。
+	// 0 表示不锁定，走常规故障转移。
+	pinChannelID int
+	// failureClaim 用于「一次客户端请求内最多累计一次渠道失败」：
+	// 分批请求的多个批次并发打在同一个（锁定的）渠道上，如果每批都记一次失败，
+	// 一次用户请求就能把 Key 的失败数顶到 AutoBanKeyFailures 阈值，把健康 Key 误禁用。
+	// nil 表示不去重（普通请求：一次尝试记一次账）。
+	failureClaim *failureClaim
+}
+
+// failureClaim 失败记账闸门：同一次客户端请求内只有最先失败的那次尝试会把失败
+// 累计进熔断计数、渠道失败统计与 Key 自动禁用；其余批次只写自己的尝试记录。
+// 采用「先到先得」而不是按 Key 去重：分批请求的各批可能落在同一渠道的不同 Key 上，
+// 而这里要防的是「一次用户请求 = N 次失败」这种放大效应。
+type failureClaim struct {
+	mu   sync.Mutex
+	used bool
+}
+
+// claim 返回 true 表示本次失败应计入熔断与自动禁用统计。
+func (c *failureClaim) claim() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.used {
+		return false
+	}
+	c.used = true
+	return true
 }
 
 // relayAttempt 尝试级上下文

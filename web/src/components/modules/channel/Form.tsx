@@ -1,4 +1,4 @@
-import { AutoGroupType, ChannelType, type Channel, useFetchModel } from '@/api/endpoints/channel';
+import { AutoGroupType, ChannelType, isDecisionChannelType, type Channel, useFetchModel } from '@/api/endpoints/channel';
 import {
     Select,
     SelectContent,
@@ -40,7 +40,21 @@ export const DEFAULT_BASE_URLS: Partial<Record<ChannelType, string>> = {
     [ChannelType.Gemini]: 'https://generativelanguage.googleapis.com/v1beta',
     [ChannelType.Volcengine]: 'https://ark.cn-beijing.volces.com/api/v3',
     [ChannelType.OpenAIEmbedding]: 'https://api.openai.com/v1',
+    [ChannelType.SystemOne]: 'https://api.typesafe.ai/v1',
+    // 账号级 OpenAI 兼容根地址：出站构造会自动去掉尾部 /v1 再拼 /run/{model}，
+    // 而「刷新模型」是用这个原始地址 + /models 请求的，所以这里必须带 /v1。
+    [ChannelType.CloudflareWorkersAI]: 'https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1',
 };
+
+/**
+ * 提交前的 Cloudflare Workers AI 占位符校验。
+ * 该类型的 base_url 是账号级路径 /accounts/<id>/ai/v1（末尾 /v1 供「刷新模型」使用），默认值里带 ACCOUNT_ID 占位符；
+ * 忘了替换就保存，只会在真正转发时报 404，所以在这里直接拦下。
+ */
+export function hasPlaceholderAccountId(formData: Pick<ChannelFormData, 'type' | 'base_urls'>): boolean {
+    if (formData.type !== ChannelType.CloudflareWorkersAI) return false;
+    return (formData.base_urls ?? []).some((u) => u.url.includes('ACCOUNT_ID'));
+}
 
 export const DEFAULT_KEY_LOAD_BALANCE_MODE = 'failover';
 
@@ -70,6 +84,10 @@ export interface ChannelFormData {
     keys: ChannelKeyFormItem[];
     model: string;
     custom_model: string;
+    // 决策渠道单批题目上限：0 = 不分批（仅对 System One / Cloudflare Workers AI 渠道展示）
+    decision_batch_size: number;
+    // 决策渠道端点路径覆盖：留空用出站默认路径（仅对决策渠道展示）
+    endpoint_path: string;
     enabled: boolean;
     proxy: boolean;
     auto_sync: boolean;
@@ -522,7 +540,16 @@ export function ChannelForm({
                             const nextBaseUrls = formData.base_urls && formData.base_urls.length > 0
                                 ? [{ ...formData.base_urls[0], url: preset.base_url }, ...formData.base_urls.slice(1)]
                                 : [{ url: preset.base_url, delay: 0 }];
-                            onFormDataChange({ ...formData, type: preset.type, base_urls: nextBaseUrls });
+                            onFormDataChange({
+                                ...formData,
+                                type: preset.type,
+                                base_urls: nextBaseUrls,
+                                // 已知硬上限的平台（如 Clef 64、阿里云 decision-model 16）
+                                // 由预设直接带上单批上限，避免用户翻文档手填；
+                                // 未公开上限的平台留空 = 0（不分批，联合请求更省 state 计费）。
+                                // 切换预设时直接同步该预设的推荐上限，避免残留上一个预设的数字
+                                decision_batch_size: preset.decision_batch_size ?? 0,
+                            });
                         }}
                     >
                         <SelectTrigger id={`${idPrefix}-preset`} className="rounded-xl w-full border border-border px-4 py-2 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -573,6 +600,8 @@ export function ChannelForm({
                             <SelectItem className='rounded-xl' value={String(ChannelType.Gemini)}>{t('typeGemini')}</SelectItem>
                             <SelectItem className='rounded-xl' value={String(ChannelType.Volcengine)}>{t('typeVolcengine')}</SelectItem>
                             <SelectItem className='rounded-xl' value={String(ChannelType.OpenAIEmbedding)}>{t('typeOpenAIEmbedding')}</SelectItem>
+                            <SelectItem className='rounded-xl' value={String(ChannelType.SystemOne)}>{t('typeSystemOne')}</SelectItem>
+                            <SelectItem className='rounded-xl' value={String(ChannelType.CloudflareWorkersAI)}>{t('typeCloudflareWorkersAI')}</SelectItem>
                         </SelectContent>
                     </Select>
                 </div>
@@ -906,6 +935,46 @@ export function ChannelForm({
                     </div>
                 </div>
             </div>
+
+            {/* 决策渠道专场：单批题目上限 + 端点路径覆盖。 */}
+            {isDecisionChannelType(formData.type) && (
+                <>
+                    <div className="space-y-2">
+                        <label htmlFor={`${idPrefix}-decision-batch-size`} className="text-sm font-medium text-card-foreground">
+                            {t('decisionBatchSize')}
+                        </label>
+                        {/* 0 显示为空：允许先删干净再输入，否则删空会回弹成旧值，接着输入会被拼成 166 这类错数字 */}
+                        <Input
+                            id={`${idPrefix}-decision-batch-size`}
+                            type="number"
+                            min={0}
+                            value={formData.decision_batch_size === 0 ? '' : formData.decision_batch_size}
+                            placeholder="0"
+                            onChange={(e) => {
+                                const raw = e.target.value.trim();
+                                // 空值直接按 0（不分批）处理，不再忽略这次输入
+                                const val = raw === '' ? 0 : Math.max(0, parseInt(raw, 10) || 0);
+                                onFormDataChange({ ...formData, decision_batch_size: val });
+                            }}
+                            className="rounded-xl"
+                        />
+                        <p className="text-xs text-muted-foreground">{t('decisionBatchSizeDesc')}</p>
+                    </div>
+                    <div className="space-y-2">
+                        <label htmlFor={`${idPrefix}-endpoint-path`} className="text-sm font-medium text-card-foreground">
+                            {t('endpointPath')}
+                        </label>
+                        <Input
+                            id={`${idPrefix}-endpoint-path`}
+                            value={formData.endpoint_path}
+                            onChange={(e) => onFormDataChange({ ...formData, endpoint_path: e.target.value })}
+                            placeholder={t('endpointPathPlaceholder')}
+                            className="rounded-xl"
+                        />
+                        <p className="text-xs text-muted-foreground">{t('endpointPathDesc')}</p>
+                    </div>
+                </>
+            )}
 
             <Accordion type="single" collapsible className="w-full border rounded-xl bg-card">
                 <AccordionItem value="advanced" className="border-none">

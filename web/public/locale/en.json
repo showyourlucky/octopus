@@ -421,6 +421,11 @@
             "items": "Selected Models",
             "addItem": "Add Model",
             "autoAdd": "Auto Add",
+            "typeFilter": "Candidate Type",
+            "typeFilterAll": "All Types",
+            "typeFilterChat": "Chat Models",
+            "typeFilterEmbedding": "Embedding Models",
+            "typeFilterDecision": "Decision Models",
             "clear": "Clear",
             "selectChannel": "Channel",
             "selectModel": "Model",
@@ -522,6 +527,7 @@
             "success": "Success",
             "failed": "Failed",
             "tokenSpeed": "Output Speed",
+            "usageEstimated": "Est.",
             "cacheHit": "Cache Hit",
             "cacheRead": "Cache read",
             "cacheWrite": "Cache write",
@@ -551,9 +557,22 @@
         }
     },
     "channel": {
+        "copy": {
+            "title": "Duplicate Channel",
+            "description": "Copy all settings and keys of \"{name}\". Runtime stats and auto-ban state are reset, and the copy starts disabled",
+            "nameLabel": "New channel name",
+            "defaultName": "{name} - copy",
+            "submit": "Duplicate",
+            "copying": "Duplicating…",
+            "cancel": "Cancel",
+            "success": "Channel duplicated",
+            "failed": "Duplicate failed"
+        },
         "card": {
+            "decisionBadge": "Decision",
             "requestCount": "Requests",
             "totalCost": "Total Cost",
+            "copyTooltip": "Duplicate channel",
             "toast": {
                 "enabled": "Channel enabled",
                 "disabled": "Channel disabled"
@@ -580,6 +599,7 @@
             "close": "Close"
         },
         "detail": {
+            "cloudflareAccountIdRequired": "Replace ACCOUNT_ID in the Base URL with your Cloudflare account ID first",
             "title": {
                 "edit": "Edit Channel",
                 "view": "Channel Details"
@@ -616,6 +636,7 @@
             }
         },
         "create": {
+            "cloudflareAccountIdRequired": "Replace ACCOUNT_ID in the Base URL with your Cloudflare account ID first",
             "dialogTitle": "Create New Channel",
             "submit": "Create Channel",
             "submitting": "Creating...",
@@ -658,6 +679,8 @@
             "typeOpenAIChat": "OpenAI Chat",
             "typeOpenAIResponse": "OpenAI Response",
             "typeOpenAIEmbedding": "OpenAI Embedding",
+            "typeSystemOne": "System One (Decision)",
+            "typeCloudflareWorkersAI": "Cloudflare Workers AI",
             "typeAnthropic": "Anthropic",
             "typeGemini": "Gemini",
             "typeVolcengine": "Volcengine",
@@ -673,6 +696,11 @@
             "enableMultiKeyRetryDesc": "Automatically retry with other keys when request fails",
             "retryCount": "Retry Count",
             "retryCountDesc": "Max retry attempts",
+            "decisionBatchSize": "Decision Batch Size",
+            "decisionBatchSizeDesc": "Decision channels only: max questions per upstream request. 0 = no split. Each request splits according to the selected channel's own limit",
+            "endpointPath": "Endpoint Path Override",
+            "endpointPathDesc": "Leave empty to use the default path (/systemone for System One, /run/{model} for Cloudflare). With an override, /v1 is no longer appended automatically, so include it in the Base URL yourself; a duplicate /v1 in the path is stripped automatically when the Base URL already ends with /v1",
+            "endpointPathPlaceholder": "Empty = default; e.g. /v1/decide",
             "keyLoadBalanceMode": "Key Load Balance",
             "keyLoadBalanceModeDesc": "Strategy for selecting keys",
             "loadBalanceFailover": "Failover",

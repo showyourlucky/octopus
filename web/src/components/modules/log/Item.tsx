@@ -318,6 +318,15 @@ export function LogCard({ log }: { log: RelayLog }) {
                                 <div className="flex items-center gap-1.5">
                                     <ArrowDownToLine className="size-3.5 shrink-0 text-green-500" />
                                     <span>{t('input')} {log.input_tokens.toLocaleString()}</span>
+                                    {/* 决策模型等上游不回 usage 时是本地估算值，标出来避免被当成真实计费依据 */}
+                                    {log.usage_estimated && (
+                                        <span
+                                            className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400"
+                                            title={t('usageEstimated')}
+                                        >
+                                            {t('usageEstimated')}
+                                        </span>
+                                    )}
                                 </div>
                                 {formatCacheHitRate(log) && (
                                     <div className="flex items-center gap-1.5">

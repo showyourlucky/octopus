@@ -421,6 +421,11 @@
             "items": "已選模型",
             "addItem": "新增模型",
             "autoAdd": "自動新增",
+            "typeFilter": "候選類型",
+            "typeFilterAll": "全部類型",
+            "typeFilterChat": "對話模型",
+            "typeFilterEmbedding": "向量模型",
+            "typeFilterDecision": "決策模型",
             "clear": "清空",
             "selectChannel": "供應源",
             "selectModel": "模型",
@@ -522,6 +527,7 @@
             "success": "成功",
             "failed": "失敗",
             "tokenSpeed": "輸出速度",
+            "usageEstimated": "估算",
             "cacheHit": "快取命中",
             "cacheRead": "快取讀取",
             "cacheWrite": "快取寫入",
@@ -551,9 +557,22 @@
         }
     },
     "channel": {
+        "copy": {
+            "title": "複製供應源",
+            "description": "複製「{name}」的全部設定與 Key，執行期統計與自動停用狀態會歸零，副本預設未啟用",
+            "nameLabel": "新供應源名稱",
+            "defaultName": "{name} - 副本",
+            "submit": "複製",
+            "copying": "複製中…",
+            "cancel": "取消",
+            "success": "供應源已複製",
+            "failed": "複製失敗"
+        },
         "card": {
+            "decisionBadge": "決策",
             "requestCount": "請求次數",
             "totalCost": "總成本",
+            "copyTooltip": "複製供應源",
             "toast": {
                 "enabled": "供應源已啟用",
                 "disabled": "供應源已停用"
@@ -580,6 +599,7 @@
             "close": "關閉"
         },
         "detail": {
+            "cloudflareAccountIdRequired": "請先把 Cloudflare 帳號 ID 填入 Base URL（替換 ACCOUNT_ID）",
             "title": {
                 "edit": "編輯供應源",
                 "view": "供應源詳情"
@@ -616,6 +636,7 @@
             }
         },
         "create": {
+            "cloudflareAccountIdRequired": "請先把 Cloudflare 帳號 ID 填入 Base URL（替換 ACCOUNT_ID）",
             "dialogTitle": "建立新供應源",
             "submit": "建立供應源",
             "submitting": "建立中...",
@@ -658,6 +679,8 @@
             "typeOpenAIChat": "OpenAI Chat",
             "typeOpenAIResponse": "OpenAI Response",
             "typeOpenAIEmbedding": "OpenAI Embedding",
+            "typeSystemOne": "System One（決策模型）",
+            "typeCloudflareWorkersAI": "Cloudflare Workers AI",
             "typeAnthropic": "Anthropic",
             "typeGemini": "Gemini",
             "typeVolcengine": "火山引擎",
@@ -673,6 +696,11 @@
             "enableMultiKeyRetryDesc": "開啟後，當請求失敗時自動切換其他 Key 重試",
             "retryCount": "重試次數",
             "retryCountDesc": "請求失敗時的最大重試次數",
+            "decisionBatchSize": "決策單批題目上限",
+            "decisionBatchSizeDesc": "僅對決策渠道生效：單次上游請求最多包含的題目數，0 表示不分批。每次請求依本輪選中渠道自己的上限切分",
+            "endpointPath": "端點路徑覆蓋",
+            "endpointPathDesc": "留空使用預設路徑（System One 為 /systemone，Cloudflare 為 /run/{模型}）。填了覆蓋路徑後不會再自動補 /v1，Base URL 需自行寫全；若 Base URL 已以 /v1 結尾，路徑裡重複的 /v1 會自動去掉",
+            "endpointPathPlaceholder": "留空=預設；例：/v1/decide",
             "keyLoadBalanceMode": "Key 負載方式",
             "keyLoadBalanceModeDesc": "選擇 Key 的負載平衡策略",
             "loadBalanceFailover": "故障轉移 (Failover)",

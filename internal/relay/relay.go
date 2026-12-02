@@ -83,6 +83,19 @@ func Handler(inboundType InboundType, c *gin.Context) {
 	req.activeID = RegisterActive(requestModel, group.ID, group.Name, apiKey.Name, isStream)
 	defer UnregisterActive(req.activeID)
 
+	// System One 分批：分组规则只作用于「请求」——整单先按平衡器顺序落到一个决策渠道，
+	// 切分与并发都在这个渠道内部完成；该渠道批次全败时整单换下一个渠道，并按新渠道自己的
+	// 上限重新切分。所以只有「组内存在吃不完整单的渠道」时才进分批路径（否则直发可能撞 400，
+	// 而 400 会计入 AutoBanKeyFailures 把健康 Key 算成故障）；其余情况走常规故障转移。
+	if llmReq.SystemOne != nil {
+		if questions := len(llmReq.SystemOne.Questions); questions > 0 {
+			if limit := minDecisionBatchLimit(c.Request.Context(), group); limit > 0 && questions > limit {
+				handleSystemOneBatched(req)
+				return
+			}
+		}
+	}
+
 	result := executeRelay(req)
 	if result.Success || result.Written || result.Err == context.Canceled {
 		return
@@ -120,6 +133,12 @@ func executeRelay(req *relayRequest) attemptResult {
 
 		item := iter.Item()
 
+
+		// 分批决策请求把渠道锁死在预先选定的那一个：跳过其他候选，
+		// 保证同一请求各批的答案来自同一个上游渠道（同组内可能有多个决策模型）。
+		if req.pinChannelID != 0 && item.ChannelID != req.pinChannelID {
+			continue
+		}
 		// 获取通道
 		channel, err := op.ChannelGet(item.ChannelID, c.Request.Context())
 		if err != nil {
@@ -135,14 +154,20 @@ func executeRelay(req *relayRequest) attemptResult {
 			continue
 		}
 
-		// 类型兼容性检查（embedding 请求只能走 embedding 渠道）
+		// 类型兼容性检查（embedding 请求只能走 embedding 渠道，决策请求只能走决策渠道）
 		isEmbedding := llmReq.Embedding != nil
+		isSystemOne := llmReq.SystemOne != nil
 		if isEmbedding && !dbmodel.IsEmbeddingChannelType(channel.Type) {
 			iter.Skip(channel.ID, 0, channel.Name, "", "channel type not compatible with embedding request")
 			skipActive()
 			continue
 		}
-		if !isEmbedding && !dbmodel.IsChatChannelType(channel.Type) {
+		if isSystemOne && !dbmodel.IsDecisionChannelType(channel.Type) {
+			iter.Skip(channel.ID, 0, channel.Name, "", "channel type not compatible with systemone request")
+			skipActive()
+			continue
+		}
+		if !isEmbedding && !isSystemOne && !dbmodel.IsChatChannelType(channel.Type) {
 			iter.Skip(channel.ID, 0, channel.Name, "", "channel type not compatible with chat request")
 			skipActive()
 			continue
@@ -206,7 +231,7 @@ func executeRelay(req *relayRequest) attemptResult {
 				iter.Index()+1, iter.Len(), i+1, maxAttempts, iter.IsSticky())
 
 			// 构造出站 transformer（按渠道类型 + 本轮 baseURL + Key，带缓存）
-			outAdapter, err := getOutbound(channel.Type, channel.GetBaseUrl(), usedKey.ChannelKey)
+			outAdapter, err := getOutboundWithEndpoint(channel.Type, channel.GetBaseUrl(), usedKey.ChannelKey, channel.EndpointPath)
 			if err != nil {
 				iter.Skip(channel.ID, usedKey.ID, channel.Name, usedKey.Remark, fmt.Sprintf("unsupported channel type: %d", channel.Type))
 				skipActive()
@@ -238,6 +263,12 @@ func executeRelay(req *relayRequest) attemptResult {
 				return result
 			}
 			lastErr = result.Err
+		}
+
+		// 锁定渠道的分批请求：该渠道的 Key 级重试全部失败即整单失败，
+		// 不再切换到分组内其他渠道（渠道级故障转移只对不分批的请求开放）。
+		if req.pinChannelID != 0 {
+			break
 		}
 	}
 
@@ -308,24 +339,28 @@ func (ra *relayAttempt) attempt() attemptResult {
 		balancer.RecordRecentModelFailure(ra.channel.ID, ra.llmRequest.Model)
 	}
 
-	// Channel 维度统计
-	op.StatsChannelUpdate(ra.channel.ID, dbmodel.StatsMetrics{
-		WaitTime:      span.Duration().Milliseconds(),
-		RequestFailed: 1,
-	})
+	// 失败记账：分批请求的多个批次会并发失败，只让第一批记账（见 failureClaim 注释），
+	// 否则一次用户请求就能把 Key 的失败数顶到 AutoBanKeyFailures 阈值，把健康 Key 误禁用。
+	if ra.accountFailure() {
+		// Channel 维度统计
+		op.StatsChannelUpdate(ra.channel.ID, dbmodel.StatsMetrics{
+			WaitTime:      span.Duration().Milliseconds(),
+			RequestFailed: 1,
+		})
 
-	// 熔断器：记录失败
-	failures := balancer.RecordFailure(ra.channel.ID, ra.usedKey.ID, ra.llmRequest.Model)
+		// 熔断器：记录失败
+		failures := balancer.RecordFailure(ra.channel.ID, ra.usedKey.ID, ra.llmRequest.Model)
 
-	// 自动禁用 Key 检查
-	if ra.channel.AutoBanKeyFailures > 0 && failures >= int64(ra.channel.AutoBanKeyFailures) {
-		ra.usedKey.Enabled = false
-		ra.usedKey.AutoBanCount++
-		ra.usedKey.DisabledAt = time.Now().Unix()
-		ra.usedKey.Remark += fmt.Sprintf(" [Auto banned: %d failures]", failures)
-		op.ChannelKeyUpdate(ra.usedKey)
-		log.Warnf("channel key %d disabled due to excessive failures (%d >= %d)",
-			ra.usedKey.ID, failures, ra.channel.AutoBanKeyFailures)
+		// 自动禁用 Key 检查
+		if ra.channel.AutoBanKeyFailures > 0 && failures >= int64(ra.channel.AutoBanKeyFailures) {
+			ra.usedKey.Enabled = false
+			ra.usedKey.AutoBanCount++
+			ra.usedKey.DisabledAt = time.Now().Unix()
+			ra.usedKey.Remark += fmt.Sprintf(" [Auto banned: %d failures]", failures)
+			op.ChannelKeyUpdate(ra.usedKey)
+			log.Warnf("channel key %d disabled due to excessive failures (%d >= %d)",
+				ra.usedKey.ID, failures, ra.channel.AutoBanKeyFailures)
+		}
 	}
 
 	ra.metrics.ParamOverride = paramOverrideValue(ra.channel.ParamOverride)
@@ -337,8 +372,19 @@ func (ra *relayAttempt) attempt() attemptResult {
 	return attemptResult{
 		Success: false,
 		Written: written,
-		Err:     fmt.Errorf("channel %s(key_id=%d) failed: %v", ra.channel.Name, ra.usedKey.ID, fwdErr),
+		// 使用 %w 保留底层错误链（如 *httpclient.Error），避免下游 errors.As 识别上游状态码失效。
+		Err: fmt.Errorf("channel %s(key_id=%d) failed: %w", ra.channel.Name, ra.usedKey.ID, fwdErr),
 	}
+}
+
+// accountFailure 判断本次失败是否要计入熔断计数、渠道失败统计与 Key 自动禁用。
+// 分批请求共用一块闸门（relayRequest.failureClaim），只让最先失败的那一批记账；
+// 不设闸门（普通请求）时每次尝试照常记账。
+func (ra *relayAttempt) accountFailure() bool {
+	if ra.failureClaim == nil {
+		return true
+	}
+	return ra.failureClaim.claim()
 }
 
 // parseRequest 解析并验证入站请求，返回 axonhub 统一模型、inbound transformer 与原始请求体。

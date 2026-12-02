@@ -14,16 +14,19 @@ import (
 	"github.com/go-playground/validator/v10"
 
 	"github.com/looplj/axonhub/llm"
+	"github.com/looplj/axonhub/llm/auth"
 	"github.com/looplj/axonhub/llm/httpclient"
 	"github.com/looplj/axonhub/llm/transformer"
 	"github.com/looplj/axonhub/llm/transformer/anthropic"
+	"github.com/looplj/axonhub/llm/transformer/cloudflare"
 	"github.com/looplj/axonhub/llm/transformer/doubao"
 	"github.com/looplj/axonhub/llm/transformer/gemini"
 	"github.com/looplj/axonhub/llm/transformer/openai"
 	"github.com/looplj/axonhub/llm/transformer/openai/responses"
+	"github.com/looplj/axonhub/llm/transformer/typesafe"
 )
 
-// InboundType 入站协议类型（对应 /v1 下的四个端点）。
+// InboundType 入站协议类型（对应 /v1 下的五个端点）。
 type InboundType int
 
 const (
@@ -31,6 +34,7 @@ const (
 	InboundTypeOpenAIResponse
 	InboundTypeAnthropic
 	InboundTypeOpenAIEmbedding
+	InboundTypeSystemOne
 )
 
 // inbound transformer 无状态，用单例。
@@ -39,6 +43,7 @@ var (
 	inboundOpenAIResponses = responses.NewInboundTransformer()
 	inboundAnthropic       = anthropic.NewInboundTransformer()
 	inboundOpenAIEmbedding = openai.NewEmbeddingInboundTransformer()
+	inboundSystemOne       = typesafe.NewSystemOneInboundTransformer()
 )
 
 // getInbound 按入站协议类型返回 axonhub inbound transformer。
@@ -52,6 +57,8 @@ func getInbound(t InboundType) transformer.Inbound {
 		return inboundAnthropic
 	case InboundTypeOpenAIEmbedding:
 		return inboundOpenAIEmbedding
+	case InboundTypeSystemOne:
+		return inboundSystemOne
 	default:
 		return nil
 	}
@@ -62,6 +69,16 @@ func getInbound(t InboundType) transformer.Inbound {
 // 若缓存实例，管理后台修改渠道 base_url / 轮换 Key 后，relay 会继续用旧配置直到进程重启。
 // 构造开销极小（struct 初始化 + URL 校验），老代码也是按次传参，无需缓存。
 func getOutbound(typ dbmodel.OutboundType, baseURL, apiKey string) (transformer.Outbound, error) {
+	return getOutboundWithEndpoint(typ, baseURL, apiKey, "")
+}
+
+// getOutboundWithEndpoint 在 getOutbound 的基础上叠加渠道级「端点路径覆盖」。
+// 只对决策渠道（System One / Cloudflare Workers AI）生效：
+//   - System One：覆盖库默认拼的 /systemone（例如填 /v1/decide 接 AutoTrust）；
+//   - CF Workers AI：覆盖默认的 run 前缀（模型名仍拼在路径末尾）。
+//
+// 其他渠道类型忽略该参数，避免引入未验证的路径改写。
+func getOutboundWithEndpoint(typ dbmodel.OutboundType, baseURL, apiKey, endpointPath string) (transformer.Outbound, error) {
 	switch typ {
 	case dbmodel.OutboundTypeOpenAIChat, dbmodel.OutboundTypeOpenAIEmbedding:
 		// openai outbound 按 llm.RequestType 路由，chat 与 embedding 共用。
@@ -75,9 +92,48 @@ func getOutbound(typ dbmodel.OutboundType, baseURL, apiKey string) (transformer.
 	case dbmodel.OutboundTypeVolcengine:
 		// fork 的 volcengine 实际打 doubao-seed-*，对应 axonhub 的 doubao transformer。
 		return doubao.NewOutboundTransformer(baseURL, apiKey)
+	case dbmodel.OutboundTypeSystemOne:
+		// 标准 System One 线格式（Jev / Snap / Kev / 自托管 Clef 等），只换 baseURL。
+		if endpointPath == "" {
+			return typesafe.NewOutboundTransformer(baseURL, apiKey)
+		}
+		return typesafe.NewOutboundTransformerWithConfig(&typesafe.Config{
+			BaseURL:        baseURL,
+			APIKeyProvider: auth.NewStaticKeyProvider(apiKey),
+			// 填了覆盖路径后出站库不再自动补 /v1，而是 baseURL 与路径直接相加；
+			// 预设的 baseURL 末尾本来就带 /v1，用户照提示填 /v1/decide 会拼出
+			// /v1/v1/decide，只在真正转发时暴露成 404，所以这里剥掉重复的版本段。
+			EndpointPath: dedupeVersionPath(baseURL, endpointPath),
+		})
+	case dbmodel.OutboundTypeCloudflareWorkersAI:
+		// Workers AI 的 /run/{model} 原生路由 + result 信封，由 cloudflare 专用出站处理；
+		// baseURL 应为账号级地址 https://api.cloudflare.com/client/v4/accounts/<id>/ai。
+		return cloudflare.NewSystemOneOutboundTransformerWithConfig(&cloudflare.Config{
+			BaseURL:        baseURL,
+			APIKeyProvider: auth.NewStaticKeyProvider(apiKey),
+			EndpointPath:   endpointPath,
+		})
 	default:
 		return nil, fmt.Errorf("unsupported channel type: %d", typ)
 	}
+}
+
+// dedupeVersionPath 去掉覆盖路径里与 baseURL 重复的版本段：
+// 出站库在填了 EndpointPath 时是 baseURL 与路径字符串直接相加（不再自动补 /v1），
+// 而预设的 baseURL 末尾本来就带 /v1，用户照界面提示填 /v1/decide 会拼出
+// https://host/v1/v1/decide，只在真正转发时暴露成 404，所以在构造出站时统一纠正。
+// 只给 System One 用：CF 出站会先 TrimSuffix("/v1") 再拼 /run，那里路径里的 /v1 是有意义的。
+func dedupeVersionPath(baseURL, endpointPath string) string {
+	if !strings.HasSuffix(strings.TrimRight(baseURL, "/"), "/v1") {
+		return endpointPath
+	}
+	remainder := strings.TrimPrefix(endpointPath, "/v1")
+	// 剥完为空（用户就是想打 /v1 本身）或不以 "/" 开头（例如 "/v1beta" 这样的别的版本名）
+	// 时保持原样，避免把有意义的路径改坏。
+	if remainder == "" || !strings.HasPrefix(remainder, "/") {
+		return endpointPath
+	}
+	return remainder
 }
 
 // toHTTPClientRequest 把 gin 入站请求包成 axonhub inbound 吃的 httpclient.Request。
@@ -114,8 +170,12 @@ func validateLLMRequest(req *llm.Request) error {
 	if strings.TrimSpace(req.Model) == "" {
 		return fmt.Errorf("模型不能为空")
 	}
-	// Embedding 请求使用 req.Embedding，不使用统一聊天请求的 Messages 字段。
-	if req.RequestType != llm.RequestTypeEmbedding && len(req.Messages) == 0 {
+	// Embedding 与 System One 请求不使用统一聊天请求的 Messages 字段。
+	if req.RequestType == llm.RequestTypeSystemOne {
+		if req.SystemOne == nil || len(req.SystemOne.Questions) == 0 {
+			return fmt.Errorf("决策问题不能为空")
+		}
+	} else if req.RequestType != llm.RequestTypeEmbedding && len(req.Messages) == 0 {
 		return fmt.Errorf("消息不能为空")
 	}
 	if err := validator.New().Struct(req); err != nil {

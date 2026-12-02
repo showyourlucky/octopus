@@ -421,6 +421,11 @@
             "items": "已选模型",
             "addItem": "添加模型",
             "autoAdd": "自动添加",
+            "typeFilter": "候选类型",
+            "typeFilterAll": "全部类型",
+            "typeFilterChat": "对话模型",
+            "typeFilterEmbedding": "向量模型",
+            "typeFilterDecision": "决策模型",
             "clear": "清空",
             "selectChannel": "渠道",
             "selectModel": "模型",
@@ -522,6 +527,7 @@
             "success": "成功",
             "failed": "失败",
             "tokenSpeed": "输出速度",
+            "usageEstimated": "估算",
             "cacheHit": "缓存命中",
             "cacheRead": "缓存读",
             "cacheWrite": "缓存写",
@@ -551,9 +557,22 @@
         }
     },
     "channel": {
+        "copy": {
+            "title": "复制渠道",
+            "description": "复制「{name}」的全部配置与 Key，运行期统计与自动禁用状态会清零，副本默认未启用",
+            "nameLabel": "新渠道名称",
+            "defaultName": "{name} - 副本",
+            "submit": "复制",
+            "copying": "复制中…",
+            "cancel": "取消",
+            "success": "渠道已复制",
+            "failed": "复制失败"
+        },
         "card": {
+            "decisionBadge": "决策",
             "requestCount": "请求次数",
             "totalCost": "总成本",
+            "copyTooltip": "复制渠道",
             "toast": {
                 "enabled": "渠道已启用",
                 "disabled": "渠道已禁用"
@@ -580,6 +599,7 @@
             "close": "关闭"
         },
         "detail": {
+            "cloudflareAccountIdRequired": "请先把 Cloudflare 账号 ID 填入 Base URL（替换 ACCOUNT_ID）",
             "title": {
                 "edit": "编辑渠道",
                 "view": "渠道详情"
@@ -616,6 +636,7 @@
             }
         },
         "create": {
+            "cloudflareAccountIdRequired": "请先把 Cloudflare 账号 ID 填入 Base URL（替换 ACCOUNT_ID）",
             "dialogTitle": "创建新渠道",
             "submit": "创建渠道",
             "submitting": "创建中...",
@@ -658,6 +679,8 @@
             "typeOpenAIChat": "OpenAI Chat",
             "typeOpenAIResponse": "OpenAI Response",
             "typeOpenAIEmbedding": "OpenAI Embedding",
+            "typeSystemOne": "System One（决策模型）",
+            "typeCloudflareWorkersAI": "Cloudflare Workers AI",
             "typeAnthropic": "Anthropic",
             "typeGemini": "Gemini",
             "typeVolcengine": "火山引擎",
@@ -673,6 +696,11 @@
             "enableMultiKeyRetryDesc": "开启后，当请求失败时自动切换其他Key重试",
             "retryCount": "重试次数",
             "retryCountDesc": "请求失败时的最大重试次数",
+            "decisionBatchSize": "决策单批题目上限",
+            "decisionBatchSizeDesc": "仅对决策渠道生效：单次上游请求最多包含的题目数，0 表示不分批。每次请求按本轮选中渠道自己的上限切分",
+            "endpointPath": "端点路径覆盖",
+            "endpointPathDesc": "留空使用默认路径（System One 为 /systemone，Cloudflare 为 /run/{模型}）。填了覆盖路径后不会再自动补 /v1，Base URL 需自己写全；若 Base URL 已以 /v1 结尾，路径里重复的 /v1 会自动去掉",
+            "endpointPathPlaceholder": "留空=默认；例：/v1/decide",
             "keyLoadBalanceMode": "Key负载方式",
             "keyLoadBalanceModeDesc": "选择Key的负载均衡策略",
             "loadBalanceFailover": "故障转移 (Failover)",

@@ -17,6 +17,9 @@ type LLMChannel struct {
 	Enabled     bool   `json:"enabled"`
 	ChannelID   int    `json:"channel_id"`
 	ChannelName string `json:"channel_name"`
+	// ChannelType 渠道类型（chat / embedding / decision）：分组编辑页按它过滤候选模型，
+	// 避免把决策模型误加进 chat 分组（反之亦然，请求期只会被 relay Skip）。
+	ChannelType OutboundType `json:"channel_type"`
 }
 
 type GeminiModel struct {

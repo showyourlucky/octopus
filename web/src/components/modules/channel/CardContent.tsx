@@ -23,7 +23,8 @@ import {
 import { type StatsMetricsFormatted } from '@/api/endpoints/stats';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
-import { ChannelForm, type ChannelFormData, DEFAULT_KEY_LOAD_BALANCE_MODE } from './Form';
+import { toast } from '@/components/common/Toast';
+import { ChannelForm, hasPlaceholderAccountId, type ChannelFormData, DEFAULT_KEY_LOAD_BALANCE_MODE } from './Form';
 import { formatMoney } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -68,6 +69,8 @@ export function CardContent({ channel, stats }: { channel: Channel; stats: Stats
         auto_enable_delay_min: channel.auto_enable_delay_min ?? 1440,
         auto_enable_backoff_max_min: channel.auto_enable_backoff_max_min ?? 43200,
         auto_enable_daily_time: channel.auto_enable_daily_time || '00:00',
+        decision_batch_size: channel.decision_batch_size ?? 0,
+        endpoint_path: channel.endpoint_path ?? '',
     });
     const t = useTranslations('channel.detail');
     const [page, setPage] = useState(1);
@@ -91,6 +94,12 @@ export function CardContent({ channel, stats }: { channel: Channel; stats: Stats
         event.preventDefault();
         const req: UpdateChannelRequest = { id: channel.id };
 
+
+        // Cloudflare Workers AI 的账号 ID 还没替换成真实值时不允许提交。
+        if (hasPlaceholderAccountId(formData)) {
+            toast.error(t('cloudflareAccountIdRequired'));
+            return;
+        }
         // only send changed fields to avoid accidental clears
         if (formData.name !== channel.name) req.name = formData.name;
         if (formData.type !== channel.type) req.type = formData.type;
@@ -115,6 +124,8 @@ export function CardContent({ channel, stats }: { channel: Channel; stats: Stats
         if (formData.auto_enable_delay_min !== channel.auto_enable_delay_min) req.auto_enable_delay_min = formData.auto_enable_delay_min;
         if (formData.auto_enable_backoff_max_min !== channel.auto_enable_backoff_max_min) req.auto_enable_backoff_max_min = formData.auto_enable_backoff_max_min;
         if (formData.auto_enable_daily_time !== channel.auto_enable_daily_time) req.auto_enable_daily_time = formData.auto_enable_daily_time;
+        if (formData.decision_batch_size !== channel.decision_batch_size) req.decision_batch_size = formData.decision_batch_size;
+        if ((formData.endpoint_path ?? '').trim() !== (channel.endpoint_path ?? '')) req.endpoint_path = formData.endpoint_path.trim();
         if (!headersEqual(formData.custom_header, channel.custom_header)) {
             req.custom_header = (formData.custom_header ?? [])
                 .map((h) => ({ header_key: h.header_key.trim(), header_value: h.header_value }))

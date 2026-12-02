@@ -40,6 +40,7 @@ export interface RelayLog {
     output_tokens: number;       // 输出Token
     cache_read_tokens?: number;  // 缓存命中的输入 Token（含在 input_tokens 内）
     cache_write_tokens?: number; // 写入缓存的输入 Token（含在 input_tokens 内）
+    usage_estimated?: boolean;   // token 用量是否为本地估算（上游没回 usage，如决策模型）
     reasoning_effort?: string;   // 思考等级（none/minimal/low/medium/high 等）
     ftut: number;                // 首字时间(毫秒)
     use_time: number;            // 总用时(毫秒)

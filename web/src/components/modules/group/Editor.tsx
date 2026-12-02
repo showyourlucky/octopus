@@ -17,6 +17,27 @@ import { MemberList } from './ItemList';
 import { matchesGroupName, memberKey, normalizeKey, MODE_LABELS } from './utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/animate-ui/components/animate/tooltip';
 import { HelpCircle } from 'lucide-react';
+import { ChannelType, isDecisionChannelType } from '@/api/endpoints/channel';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+/**
+ * 候选池的渠道类型过滤档位：
+ * all=全部；chat=对话类；embedding=向量类；decision=决策类（System One / Cloudflare Workers AI）。
+ */
+type ChannelTypeFilter = 'all' | 'chat' | 'embedding' | 'decision';
+
+/**
+ * 判断某个候选模型是否属于所选类型档位。
+ * 后端未返回 channel_type 时（老版本）一律按 chat 处理，保持原有候选不丢失。
+ */
+function matchesChannelType(mc: LLMChannel, filter: ChannelTypeFilter): boolean {
+    if (filter === 'all') return true;
+    const type = mc.channel_type;
+    if (type === undefined) return filter === 'chat';
+    if (filter === 'decision') return isDecisionChannelType(type);
+    if (filter === 'embedding') return type === ChannelType.OpenAIEmbedding;
+    return !isDecisionChannelType(type) && type !== ChannelType.OpenAIEmbedding;
+}
 
 
 
@@ -45,13 +66,16 @@ function ModelPickerSection({
 }) {
     const t = useTranslations('group');
     const [searchKeyword, setSearchKeyword] = useState('');
+    // 候选池类型过滤：默认全部，避免决策模型/向量模型被无意加进对话分组
+    const [typeFilter, setTypeFilter] = useState<ChannelTypeFilter>('all');
 
     const selectedKeys = useMemo(() => new Set(selectedMembers.map(memberKey)), [selectedMembers]);
     const normalizedSearch = searchKeyword.trim().toLowerCase();
 
     const channels = useMemo(() => {
         const byId = new Map<number, { id: number; name: string; models: LLMChannel[] }>();
-        modelChannels.forEach((mc) => {
+        // 先按类型过滤单个模型（渠道类型唯一，等价于按渠道过滤），再按渠道聚合展示
+        modelChannels.filter((mc) => matchesChannelType(mc, typeFilter)).forEach((mc) => {
             const existing = byId.get(mc.channel_id);
             if (existing) existing.models.push(mc);
             else byId.set(mc.channel_id, { id: mc.channel_id, name: mc.channel_name, models: [mc] });
@@ -60,7 +84,7 @@ function ModelPickerSection({
         return Array.from(byId.values())
             .map((c) => ({ ...c, models: [...c.models].sort((a, b) => a.name.localeCompare(b.name)) }))
             .sort((a, b) => a.id - b.id);
-    }, [modelChannels]);
+    }, [modelChannels, typeFilter]);
 
     const filteredChannels = useMemo(() => {
         if (!normalizedSearch) return channels;
@@ -83,14 +107,31 @@ function ModelPickerSection({
                     {t('form.addItem')}
                 </span>
 
-                <div className="relative justify-self-center w-30">
-                    <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                        value={searchKeyword}
-                        onChange={(event) => setSearchKeyword(event.target.value)}
-                        className="h-6 rounded-lg border-border/60 bg-background/70 pl-7 pr-2 text-xs shadow-none focus-visible:border-border/60 focus-visible:ring-0"
-                        aria-label="search"
-                    />
+                <div className="justify-self-center flex items-center gap-1.5">
+                    <div className="relative w-30">
+                        <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                            value={searchKeyword}
+                            onChange={(event) => setSearchKeyword(event.target.value)}
+                            className="h-6 rounded-lg border-border/60 bg-background/70 pl-7 pr-2 text-xs shadow-none focus-visible:border-border/60 focus-visible:ring-0"
+                            aria-label="search"
+                        />
+                    </div>
+                    {/* 类型过滤：把决策/向量模型挡在对话分组之外，避免只能靠请求期 Skip 才发现配错 */}
+                    <Select value={typeFilter} onValueChange={(value) => setTypeFilter(value as ChannelTypeFilter)}>
+                        <SelectTrigger
+                            className="h-6 w-auto gap-1 rounded-lg border-border/60 bg-background/70 px-2 text-xs shadow-none focus-visible:border-border/60 focus-visible:ring-0"
+                            aria-label={t('form.typeFilter')}
+                        >
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-xl">
+                            <SelectItem value="all">{t('form.typeFilterAll')}</SelectItem>
+                            <SelectItem value="chat">{t('form.typeFilterChat')}</SelectItem>
+                            <SelectItem value="embedding">{t('form.typeFilterEmbedding')}</SelectItem>
+                            <SelectItem value="decision">{t('form.typeFilterDecision')}</SelectItem>
+                        </SelectContent>
+                    </Select>
                 </div>
 
                 <button

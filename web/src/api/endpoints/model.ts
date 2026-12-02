@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../client';
 import { logger } from '@/lib/logger';
+import type { ChannelType } from './channel';
 
 /**
  * LLM 价格信息
@@ -27,6 +28,7 @@ export interface LLMChannel {
     enabled: boolean;
     channel_id: number;
     channel_name: string;
+    channel_type?: ChannelType; // 渠道类型：分组编辑页据此过滤候选模型（老后端可能不返回）
 }
 
 /**

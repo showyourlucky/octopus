@@ -33,12 +33,17 @@ const splitModels = (models: string) =>
         .map((item) => item.trim())
         .filter(Boolean);
 
-const chatChannelTypes = new Set<ChannelType>([
+// 可做「模型测试」的渠道类型：一次最小真实请求判通断。
+// 决策渠道（System One / Cloudflare Workers AI）同样支持——后端
+// ProbeChannelModel 会按渠道类型分流成决策请求，不要把它们排除在外。
+const testableChannelTypes = new Set<ChannelType>([
     ChannelType.OpenAIChat,
     ChannelType.OpenAIResponse,
     ChannelType.Anthropic,
     ChannelType.Gemini,
     ChannelType.Volcengine,
+    ChannelType.SystemOne,
+    ChannelType.CloudflareWorkersAI,
 ]);
 
 // 为 Key 选择器构造展示文本：有备注时附带备注，否则仅展示 ID。
@@ -75,9 +80,9 @@ export function ModelTestDialog({ channel, open, onOpenChange }: ModelTestDialog
         [channel.keys],
     );
 
-    const isChatChannel = chatChannelTypes.has(channel.type);
+    const isTestableChannel = testableChannelTypes.has(channel.type);
     const activeModel = models.includes(selectedModel) ? selectedModel : (models[0] ?? '');
-    const canTest = isChatChannel && channel.enabled && models.length > 0;
+    const canTest = isTestableChannel && channel.enabled && models.length > 0;
     const result = testChannelModel.data;
     const errorMessage = testChannelModel.error?.message ?? '';
 
@@ -105,11 +110,11 @@ export function ModelTestDialog({ channel, open, onOpenChange }: ModelTestDialog
     }, [open, selectedKeyId, enabledKeys]);
 
     const disabledReason = useMemo(() => {
-        if (!isChatChannel) return t('unsupportedType');
+        if (!isTestableChannel) return t('unsupportedType');
         if (!channel.enabled) return t('disabledChannel');
         if (models.length === 0) return t('noModels');
         return '';
-    }, [channel.enabled, isChatChannel, models.length, t]);
+    }, [channel.enabled, isTestableChannel, models.length, t]);
 
     const handleSubmit = () => {
         if (!activeModel) return;

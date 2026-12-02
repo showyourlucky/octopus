@@ -58,6 +58,13 @@ func SyncModelsTask() {
 		}
 		newModels := xstrings.TrimCompact(filteredModels)
 
+		// 决策渠道的 /models 端点不保证存在：拉取结果为空时跳过本轮同步，
+		// 避免把上游临时故障当成「模型全部下线」而删掉渠道模型与分组关联。
+		if len(newModels) == 0 && model.IsDecisionChannelType(channel.Type) {
+			log.Debugf("决策渠道 %s 本轮未拉到模型，跳过同步", channel.Name)
+			continue
+		}
+
 		// 合并 custom_model 中的模型，避免覆盖用户手动添加的模型
 		customModels := xstrings.SplitTrimCompact(",", channel.CustomModel)
 		customModelSet := make(map[string]struct{}, len(customModels))

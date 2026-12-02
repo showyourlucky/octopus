@@ -12,5 +12,11 @@
 - `MemberList` 的成员行使用 `React.memo`；`content-visibility: auto` 只用于无 DnD 的虚拟滚动预览行，不要加到 `@hello-pangea/dnd` 拖拽行，否则拖拽库测量与定位可能偏移到视线外。
 - `MemberList` 小列表仍使用 `@hello-pangea/dnd` 拖拽排序；完整拖拽路径必须保持原生布局测量，不要添加 CSS contain。
 - `@hello-pangea/dnd` 拖拽中的行通过 `createPortal` 挂载到 `document.body`，避免上层 `motion` transform、弹窗或滚动容器改变 fixed 坐标系后把拖拽项偏移到视线外。
+
+## 分组编辑候选池类型过滤
+
+- 编辑弹窗左侧「添加模型」候选池头部除搜索框外有类型下拉（`Editor.tsx` 的 `typeFilter`）：全部 / 对话 / 向量 / 决策。
+- 分类依据是 `LLMChannel.channel_type`（后端 `op.ChannelLLMList` 返回），通过 `isDecisionChannelType()` 与 `ChannelType.OpenAIEmbedding` 判定；**后端未返回该字段时按 chat 处理**，避免老后端下候选池全空。
+- 过滤发生在按渠道聚合之前（渠道类型唯一，等价于过滤渠道），改动聚合逻辑时不要把过滤点挪到聚合之后，否则空渠道会留在列表里。
 - 卡片折叠状态只影响卡片展示，不影响编辑弹窗中的模型选择、排序和保存流程。
 - 卡片头部操作按钮不要使用 `layoutId` 参与共享布局动画；编辑按钮使用 `useMorphingDialog` 接入 `triggerRef`、aria 和键盘事件，保证关闭弹窗后可恢复焦点，同时避免头部按钮共享布局动画导致展开时不同步下移。

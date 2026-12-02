@@ -33,6 +33,23 @@
 - Embedding 请求使用 `req.Embedding`，不要求 `Messages` 非空；聊天类请求仍必须包含消息。
 - `ProbeChannelModel(c, channel, model, keyID *int)` 第四个参数用于锁定单 Key 精确测试。非 nil 时通过 `relayRequest.forceKeyID` 传到 `executeRelay`，由 relay 在 `GetCandidateKeys` 之后过滤候选并强制 `maxAttempts = 1`，绕过渠道 `EnableMultiKeyRetry` 的跨 Key 重试。**不要尝试在 handler 层通过修改 `channel.Keys` 实现锁定**——`executeRelay` 会用 `op.ChannelGet(item.ChannelID, ...)` 从缓存重新加载完整 channel，handler 的修改会被静默覆盖（这是一个已踩过的坑）。
 
+
+## System One 决策请求
+
+- 决策请求（`POST /v1/systemone` → `InboundTypeSystemOne`）只能走决策渠道（`IsDecisionChannelType`）；chat / embedding / decision 三类互斥，不要放宽成「兜底 chat 渠道」。
+- 单批题数上限按渠道配置 `Channel.DecisionBatchSize`（0 = 不分批）。**分组规则只作用于请求，不作用于批次**：
+  1. `relay.Handler` 用 `minDecisionBatchLimit`（组内最小非零上限，0 = 组内没人限制）判断「这单会不会超过某个渠道的上限」；会超才进分批路径，否则整单直发走常规故障转移。为什么必须判：直发落到吃不下整单的渠道会吃 400，而 400 计入 `AutoBanKeyFailures` 会把健康 Key 算成故障。
+  2. 进了分批路径后，`handleSystemOneBatched` 按平衡器（故障转移/轮询/加权等分组的排序）**只取一个**决策渠道，切分、并发、多 Key 重试全部在这个渠道内部完成；切多大看**该渠道自己的**上限（`systemOneBatchesFor`：0 或 ≥ 整单 → 整单一批）。**只出一批时不要套子请求**：用 `req.newPinnedSingleBatchRequest(channel.ID)` 复制一份请求再 `executeRelay(...)` 走普通请求路径，日志/统计/响应写法与不分批请求完全一致，也不需要 summary 日志（套一层子请求只会给这种「本来不用切」的请求多写一条日志）。不要用组内最小值切批：那会把本可整单直发的大上限渠道白切（state 重复计费、延迟叠加）。**不要再写死 16 这类常量。**
+  3. 该渠道的批次**全部失败**时才整单换下一个渠道，并按新渠道的上限**重新切分**（已完成的批次不混用）。
+- 绝对不允许「同一请求的各批落在不同渠道」——同一份 state 的答案必须来自同一个决策模型；无论单批直发还是分批子请求，都靠 `relayRequest.pinChannelID` + `executeRelay` 的 `break` 保证该渠道失败后不自行接力到别的渠道（换渠道由 `handleSystemOneBatched` 的循环按分组顺序决定）。
+- 单个渠道内部按题名排序切批、并发上限 4（`systemOneBatchConcurrency`），每批独立走 `executeRelay`（`suppressResponse=true`）；单批遇到可重试错误（408/429/5xx/网络错误）时原地最多尝试 3 次（`systemOneBatchMaxAttempts`；若渠道已启用多 Key 重试且存在多个可用 Key，外层收敛为 1 次避免乘法叠加），4xx 硬错与 `context.Canceled` 不重试；任一批彻底失败立刻置位 `failed` 触发早停，跳过排队中的其余批次以便快速切换下一渠道。`relayAttempt.attempt()` 包装 `fwdErr` 时必须使用 `%w` 保留 `*httpclient.Error` 错误链，否则 4xx 状态码判定会失效。该渠道全部批次成功后按题名合并 answers 与 usage，一次性写回客户端，缺题/重复题同样算失败。
+- 出站构造走 `getOutboundWithEndpoint(typ, baseURL, apiKey, endpointPath)`：决策渠道的 `Channel.EndpointPath` 会透传给 typesafe / cloudflare 出站的 `EndpointPath`（覆盖默认 `/systemone` 与 CF 的 `run` 前缀），其他渠道类型忽略该参数。注意填了覆盖路径后库不再自动补 `/v1`，版本段要自己写全；但 base_url 已以 `/v1` 结尾时，路径里重复的 `/v1` 会被 `dedupeVersionPath` 自动剥掉（预设 base_url 都带 `/v1`，避免用户照提示填 `/v1/decide` 时拼成 `/v1/v1/decide`）。测试里继续用三参的 `getOutbound` 包装即可。
+- 只有上游不回 usage 时才用 `estimateSystemOneInputTokens` 估算（state + questions 序列化后计数），口径只求量级正确。
+- 决策请求不支持流式（库内 inbound 直接拒绝），分批路径也固定一次性写非流式 JSON。
+- 分批时日志是「每批一条 relay 日志 + 一条整单 summary」：summary 里带 `questions`/`batches`/`batch_size`/锁定的渠道名/usage 合计/`usage_estimated`，别只留每批日志。（整单锁定同一渠道，所以 summary 只打一个 `channel` 字段就够。）
+- 失败记账不能按批次各记一次：分批共用一块 `failureClaim`（`relayRequest.failureClaim`，由 `relaySystemOneBatches` 创建后由子请求继承），一次客户端请求里只有最先失败的那一批会累计到熔断计数、渠道 `RequestFailed` 统计与 `AutoBanKeyFailures`。单批直发（`newPinnedSingleBatchRequest`）必须把 `failureClaim` 置 nil，保证正常记账。
+- 分批请求的客户端取消与不分批路径一致：`errors.Is(err, context.Canceled) && ctx.Err() != nil` 时**不写响应体**，只记一条日志后返回，不要回 502。
+- 上游不回 usage 时本地估算的用量必须在 `RelayMetrics.UsageEstimated` 打标，落库到 `relay_log.usage_estimated`；估算值不是计费依据，不要让它和上游真实 usage 混在一起无法区分。
 ## 渠道 Key 自动启用
 
 - relay.go 自动禁用点：触发禁用时 `AutoBanCount++`、写入 `DisabledAt=now`，remark 格式保持 ` [Auto banned: %d failures]` 不变。

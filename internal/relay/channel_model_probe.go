@@ -25,32 +25,61 @@ type ChannelModelProbeResult struct {
 	Message    string `json:"message"`
 }
 
-// ProbeChannelModel 固定在指定渠道上发起一次真实非流式 Chat 请求。
+// ProbeChannelModel 固定在指定渠道上发起一次真实非流式请求测试连通性：
+// Chat 渠道发一条 Chat 请求，决策渠道发一条最小 System One 请求。
 // 这里复用 relayAttempt 的转发、Key 选择、熔断、统计和日志逻辑，只把候选分组收敛为单个渠道。
 //
 // keyID 为可选参数：非 nil 时强制锁定到该 Key，即使渠道启用了 EnableMultiKeyRetry 也不会
 // 跨 Key 重试，便于精确定位"是哪一把 Key 不可用"；为 nil 时由渠道按默认负载策略 + 多 Key
 // 重试自然工作。
 func ProbeChannelModel(c *gin.Context, channel dbmodel.Channel, modelName string, keyID *int) (*ChannelModelProbeResult, error) {
-	content := randomProbeArithmeticQuestion()
-	stream := false
-	llmReq := &llm.Request{
-		Model:  modelName,
-		Stream: &stream,
-		Messages: []llm.Message{
-			{
-				Role:    "user",
-				Content: llm.MessageContent{Content: &content},
+	var llmReq *llm.Request
+	var inboundType InboundType
+	var rawBody []byte
+	var err error
+	if dbmodel.IsDecisionChannelType(channel.Type) {
+		inboundType = InboundTypeSystemOne
+		llmReq = &llm.Request{
+			Model:       modelName,
+			RequestType: llm.RequestTypeSystemOne,
+			APIFormat:   llm.APIFormatTypeSafeSystemOne,
+			SystemOne: &llm.SystemOneRequest{
+				State: "1+78=79",
+				Questions: map[string]llm.SystemOneQuestion{
+					"is_correct": {
+						Type:         "noul",
+						Instructions: "Decide whether the equation in the state is correct.",
+					},
+				},
 			},
-		},
+		}
+		rawBody, err = buildSystemOneProbeBody(modelName)
+	} else {
+		inboundType = InboundTypeOpenAIChat
+		content := randomProbeArithmeticQuestion()
+		stream := false
+		llmReq = &llm.Request{
+			Model:  modelName,
+			Stream: &stream,
+			Messages: []llm.Message{
+				{
+					Role:    "user",
+					Content: llm.MessageContent{Content: &content},
+				},
+			},
+		}
+		rawBody, err = buildChannelProbeBody(modelName, content)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("测试请求构造失败: %w", err)
 	}
 	if err := validateLLMRequest(llmReq); err != nil {
 		return nil, fmt.Errorf("测试请求构造失败: %w", err)
 	}
 
-	inAdapter := getInbound(InboundTypeOpenAIChat)
+	inAdapter := getInbound(inboundType)
 	if inAdapter == nil {
-		return nil, fmt.Errorf("Chat 入站适配器不可用")
+		return nil, fmt.Errorf("入站适配器不可用")
 	}
 
 	group := dbmodel.Group{
@@ -66,15 +95,11 @@ func ProbeChannelModel(c *gin.Context, channel dbmodel.Channel, modelName string
 	metrics := NewRelayMetrics(0, modelName, llmReq)
 	metrics.SkipAPIKeyStats = true
 	metrics.RequestAPIKeyName = channelModelProbeAPIKeyName
-	rawBody, err := buildChannelProbeBody(modelName, content)
-	if err != nil {
-		return nil, fmt.Errorf("测试请求构造失败: %w", err)
-	}
 
 	start := time.Now()
 	req := &relayRequest{
 		c:                c,
-		inboundType:      InboundTypeOpenAIChat,
+		inboundType:      inboundType,
 		inAdapter:        inAdapter,
 		llmRequest:       llmReq,
 		rawBody:          rawBody,
@@ -102,6 +127,30 @@ func ProbeChannelModel(c *gin.Context, channel dbmodel.Channel, modelName string
 		return nil, fmt.Errorf("渠道模型测试失败: %s", message)
 	}
 	return nil, fmt.Errorf("渠道模型测试失败")
+}
+
+// buildSystemOneProbeBody 构造决策渠道测试用的最小 System One 请求体。
+func buildSystemOneProbeBody(modelName string) ([]byte, error) {
+	return json.Marshal(struct {
+		Model     string `json:"model"`
+		State     string `json:"state"`
+		Questions map[string]struct {
+			Type         string `json:"type"`
+			Instructions string `json:"instructions"`
+		} `json:"questions"`
+	}{
+		Model: modelName,
+		State: "1+78=79",
+		Questions: map[string]struct {
+			Type         string `json:"type"`
+			Instructions string `json:"instructions"`
+		}{
+			"is_correct": {
+				Type:         "noul",
+				Instructions: "Decide whether the equation in the state is correct.",
+			},
+		},
+	})
 }
 
 // buildChannelProbeBody 使用 JSON 编码器构造渠道测试请求，避免模型名中的特殊字符破坏 JSON。

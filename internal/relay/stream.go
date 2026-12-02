@@ -450,6 +450,15 @@ func (ra *relayAttempt) handleResponse(ctx context.Context, hcReq *httpclient.Re
 		return fmt.Errorf("failed to transform outbound response: %w", err)
 	}
 
+	// System One 上游不回 usage 时本地估算输入 token，保证决策请求日志统计不为 0。
+	if llmResp.Usage == nil && llmResp.SystemOne != nil {
+		if n := estimateSystemOneInputTokens(ra.llmRequest); n > 0 {
+			llmResp.Usage = &llm.Usage{PromptTokens: int64(n), TotalTokens: int64(n)}
+			// 打标：这条日志的 usage 是本地估算而非上游真实计费值。
+			ra.metrics.UsageEstimated = true
+		}
+	}
+
 	inResp, err := ra.inAdapter.TransformResponse(ctx, llmResp)
 	if err != nil {
 		log.Warnf("failed to transform inbound response: %v", err)

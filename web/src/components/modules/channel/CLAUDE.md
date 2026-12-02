@@ -24,7 +24,7 @@
 ## 渠道模型测试入口
 
 - 每张渠道卡片内的 Flask 图标按钮打开 `ModelTestDialog`，点击按钮必须 `stopPropagation`，避免误触发卡片详情弹层。
-- 测试弹层只展示当前渠道 `model` 与 `custom_model` 合并去重后的模型，并且第一版只允许 Chat 类渠道测试。
+- 测试弹层只展示当前渠道 `model` 与 `custom_model` 合并去重后的模型；白名单 `testableChannelTypes` 除 Chat 类外**必须包含决策渠道**（`ChannelType.SystemOne` / `CloudflareWorkersAI`），后端 `ProbeChannelModel` 会按类型分流成决策请求，漏掉前端就永远点不到。
 - 该测试会触发真实上游请求，结果会进入现有日志、统计、熔断和自动禁用 Key 逻辑；前端状态文案需要明确这是“真实模型请求”。
 - 弹层包含 Key 选择器：默认选中第一个 `enabled && channel_key` 不为空的 Key，显示文本沿用 `ID: xxx (备注)` / `ID: xxx` 约定，便于和日志 `key_id=xxx` 对应；选中值通过 `key_id` 透传后端，由 handler 把 `channel.Keys` 收敛为该 Key 后再走 relay。
 - 弹层另含「允许其他 Key 接力」Switch：默认 OFF 走精确单 Key 诊断；ON 时禁用 Key 选择器并**不传** `key_id`，由后端走渠道默认负载策略 + `enable_multi_key_retry` 自然工作。开关 ON 时如果渠道本身没开多 Key 重试，效果只是起点 Key 由 balancer 决定，不会触发跨 Key 重试——文案需明确这点。
@@ -40,3 +40,23 @@
 - 单位下拉的初始值必须按已存分钟数自动挑选（`pickBestUnit`，天 > 小时 > 分钟且优先整除，否则回退分钟），**不要硬编码默认小时/天**——否则 3 分钟存成 3 后重开表单会以“小时”显示并四舍五入成 0。
 - 每日定点时间内部存储为 `00:00`–`23:59`（`auto_enable_daily_time`）；UI 显示 "24:00" 表示凌晨零点，输入 "24:00" 时存储转 "00:00"，默认显示 "24:00"。
 - 新增 locale 文案命名遵循 `autoEnable*` 前缀，参考 `enableMultiKeyRetry` / `autoBanKeyFailures` 的命名风格；新建与编辑（Create.tsx / CardContent.tsx）都要带上这 5 个字段，编辑态仅 diff 变更字段。
+
+## 决策渠道（System One / Cloudflare Workers AI）
+
+- 表单里的「决策单批题目上限」（`decision_batch_size`）只在 `isDecisionChannelType(type)` 为真时展示，默认 0 = 不分批；后端按分组内启用中的决策渠道取最小非零值切批。
+- 新建（`Create.tsx`）与编辑（`CardContent.tsx`）都必须带上 `decision_batch_size`；编辑态只在改动时才写进 `UpdateChannelRequest`。
+- `ChannelType.CloudflareWorkersAI` 的 base_url 是账号级 OpenAI 兼容根地址 `/accounts/<id>/ai/v1`，默认值里带 `ACCOUNT_ID` 占位符：提交前必须用 `hasPlaceholderAccountId()` 拦下并提示替换，否则只会在真正转发时报 404。
+- CF 预设（`lib/channel-presets.ts`）与 `Form.tsx` 的 `DEFAULT_BASE_URLS` 必须同时以 `/ai/v1` 结尾：出站构造会 `TrimSuffix("/v1")` 再拼 `/run/{model}`（转发路径不变），而「刷新模型」用的是原始 base_url + `/models`，少了 `/v1` 会静默拉到空列表。
+- 「决策单批题目上限」输入框里 0 要显示成空串（`value={... === 0 ? '' : ...}`）、空值解析回 0：否则用户删空后值会回弹，接着输入会被拼成 166 这类错数字。
+- 渠道预设（`lib/channel-presets.ts`）里决策渠道复用同一 `ChannelType.SystemOne`，只换 base_url（Jev 官方 / SubQ Snap / 阿里云 / 本地 Kev），不要再新增渠道类型。预设的 `decision_batch_size` 只给**已知上游硬上限**的平台填（Clef 64、阿里云 decision-model 16），未公开上限的平台留空 = 0 不分批（切批会让每批重复计 state 输入 token，越切越贵）。
+- 「端点路径覆盖」（`endpoint_path`）同样只对决策渠道展示：留空用出站默认路径（System One `/systemone`、CF `run`），填了就**不再自动补 `/v1`**，base_url 必须自己写全。它用于接非标准挂载点（AutoTrust `/v1/decide`、vLLM 自定义路径），后端在 `getOutboundWithEndpoint` 里透传给 `typesafe` / `cloudflare` 出站的 `EndpointPath`。
+- 决策渠道卡片头部在渠道名右侧显示琥珀色「决策 / Decision」徽标（`channel.card.decisionBadge`），条件同样是 `isDecisionChannelType(channel.type)`；徽标带 Tooltip 说明具体类型，避免把只接 `/v1/systemone` 的渠道误加进对话分组。
+
+## 渠道复制
+
+- 卡片头部的 `Copy` 图标按钮打开 `CopyChannelDialog`（同目录），只填新名称，点击事件必须 `stopPropagation`，避免误开详情弹层。
+- 复制在**服务端**完成（`POST /api/v1/channel/copy` → `op.ChannelCopy` → `buildChannelCopy`），前端只提交 `{ id, name }`：配置继承、Key 运行期状态清零等规则只保留一处实现，新增渠道字段时不用改前端。
+- 副本固定以**未启用**状态创建（后端 `buildChannelCopy` 写死 `Enabled=false`）：卡片上的开关是关的，用户确认配置后再手动开启；前端不要"帮忙"把它改成继承源渠道状态。
+- 副本继承其余全部配置与 Key 凭据/备注；运行期状态（状态码、最后使用、花费、自动禁用计数、禁用时刻、渠道统计）一律清零；被**自动禁用**的 Key 在副本里重新启用，人工禁用的保持禁用。
+- 名称走渠道唯一索引，重名校验在服务端（大小写不敏感）完成，前端不要自己查列表判断是否重名。
+- 复制规则有守门测试 `internal/op/channel_copy_test.go`（反射遍历 `Channel` 全部字段），给 `model.Channel` 加字段后必须同步 `buildChannelCopy`，否则测试会失败。

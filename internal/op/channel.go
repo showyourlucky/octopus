@@ -2,7 +2,9 @@ package op
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -30,12 +32,26 @@ func ChannelList(ctx context.Context) ([]model.Channel, error) {
 	return channels, nil
 }
 
+// normalizeEndpointPath 归一化渠道的「端点路径覆盖」：去掉首尾空白，非空时保证以 "/" 开头。
+// 出站库是「BaseURL + EndpointPath」字符串直接相加（不做补斜杠），用户少写一个 "/" 就会
+// 拼出 https://host/v1decide 这类畸形地址，只在上游返回 404 时才暴露，所以入库统一纠正。
+func normalizeEndpointPath(raw string) string {
+	path := strings.TrimSpace(raw)
+	if path == "" || strings.HasPrefix(path, "/") {
+		return path
+	}
+	return "/" + path
+}
 func ChannelCreate(channel *model.Channel, ctx context.Context) error {
 	keys := channel.Keys
 	channel.Keys = nil
 	channel.KeyLoadBalanceMode = model.NormalizeKeyLoadBalanceMode(channel.KeyLoadBalanceMode)
 	channel.AutoEnableStrategy = model.NormalizeAutoEnableStrategy(channel.AutoEnableStrategy)
 	channel.AutoEnableDailyTime = model.NormalizeAutoEnableDailyTime(channel.AutoEnableDailyTime)
+	channel.EndpointPath = normalizeEndpointPath(channel.EndpointPath)
+	if channel.DecisionBatchSize < 0 {
+		channel.DecisionBatchSize = 0
+	}
 	tx := db.GetDB().WithContext(ctx).Begin()
 	if err := tx.Create(channel).Error; err != nil {
 		tx.Rollback()
@@ -64,6 +80,118 @@ func ChannelCreate(channel *model.Channel, ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// ErrChannelNameUnavailable 渠道名称不可用（为空或与已有渠道重名）。
+// handler 用它把这类「用户输入问题」回成 400，而不是当成服务端故障回 500。
+var ErrChannelNameUnavailable = errors.New("渠道名称不可用")
+
+// channelNameTaken 判断渠道名是否已被占用：大小写不敏感，与「名称」唯一索引的口径
+// 保持同样的保守含义——宁可拦住，也不让用户撞成一条 SQL 报错。
+func channelNameTaken(name string) bool {
+	for _, existing := range channelCache.GetAll() {
+		if strings.EqualFold(existing.Name, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// ChannelCopy 复制一个渠道：名称以外继承全部配置，Key 的凭据与备注也一并复制，
+// 但运行期状态（状态码、最后使用时间、累计花费、自动禁用计数、禁用时刻）一律清零，
+// 避免把旧渠道的健康度和账单带到新渠道上。
+// 另外副本固定以「未启用」落地：它还没进过分组、也没探过 base_url 延迟，
+// 直接启用会出现「列表/选路里看得到、请求却打不到它」的隐性状态。
+func ChannelCopy(id int, name string, ctx context.Context) (*model.Channel, error) {
+	src, err := ChannelGet(id, ctx)
+	if err != nil {
+		return nil, err
+	}
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, fmt.Errorf("%w：名称不能为空", ErrChannelNameUnavailable)
+	}
+	// 名称是唯一索引，先查缓存给出可读错误（直接落库只会得到一条 SQL 唯一约束报错）。
+	if channelNameTaken(name) {
+		return nil, fmt.Errorf("%w：%q 已被占用", ErrChannelNameUnavailable, name)
+	}
+	dst := buildChannelCopy(src, name)
+	if err := ChannelCreate(dst, ctx); err != nil {
+		// 查重与插入之间没有锁：并发复制同名时只会在唯一索引这一步报错。
+		// 这里按库里的实际情况再判一次，把 SQL 报错换成用户看得懂的提示。
+		var count int64
+		if countErr := db.GetDB().WithContext(ctx).Model(&model.Channel{}).
+			Where("name = ?", name).Count(&count).Error; countErr == nil && count > 0 {
+			return nil, fmt.Errorf("%w：%q 已被占用", ErrChannelNameUnavailable, name)
+		}
+		return nil, err
+	}
+	return dst, nil
+}
+
+// buildChannelCopy 把源渠道映射成待创建的副本（纯函数，便于单测守门「新增渠道字段忘了复制」）。
+// 规则：
+//   - 配置字段全部继承；
+//   - Key 只带凭据、备注与启用状态，运行期统计（状态码/最后使用/花费/自动禁用计数/禁用时刻）清零；
+//   - 切片与字符串指针做拷贝，避免新旧渠道共享底层数据。
+func buildChannelCopy(src *model.Channel, name string) *model.Channel {
+	baseUrls := make([]model.BaseUrl, len(src.BaseUrls))
+	copy(baseUrls, src.BaseUrls)
+	headers := make([]model.CustomHeader, len(src.CustomHeader))
+	copy(headers, src.CustomHeader)
+
+	keys := make([]model.ChannelKey, 0, len(src.Keys))
+	for _, key := range src.Keys {
+		// 自动禁用是旧渠道的运行期结论：复制后 AutoBanCount 归零会让这类 Key 再也
+		// 无法被自动启用扫描器命中（扫描器要求 AutoBanCount>0），因此这里直接启用，
+		// 让新渠道拿到一次干净的重试机会。人工手动禁用的 Key 仍保持禁用。
+		enabled := key.Enabled || key.AutoBanCount > 0
+		keys = append(keys, model.ChannelKey{
+			Enabled:    enabled,
+			ChannelKey: key.ChannelKey,
+			Remark:     key.Remark,
+		})
+	}
+
+	return &model.Channel{
+		Name: name,
+		Type: src.Type,
+		// 副本一律以「未启用」落地：复制出来的渠道还没进过分组、也没探过 base_url 延迟，
+		// 若直接继承源渠道的启用状态，它会立刻参与 /models 列表与选路却拿不到流量，
+		// 排查半天。由用户确认配置（改名、改 Key、加分组）后再手动开启。
+		Enabled:                 false,
+		BaseUrls:                baseUrls,
+		Keys:                    keys,
+		Model:                   src.Model,
+		CustomModel:             src.CustomModel,
+		Proxy:                   src.Proxy,
+		AutoSync:                src.AutoSync,
+		AutoGroup:               src.AutoGroup,
+		CustomHeader:            headers,
+		ParamOverride:           copyStringPtr(src.ParamOverride),
+		ChannelProxy:            copyStringPtr(src.ChannelProxy),
+		MatchRegex:              copyStringPtr(src.MatchRegex),
+		EnableMultiKeyRetry:     src.EnableMultiKeyRetry,
+		RetryCount:              src.RetryCount,
+		KeyLoadBalanceMode:      src.KeyLoadBalanceMode,
+		AutoBanKeyFailures:      src.AutoBanKeyFailures,
+		AutoEnableKey:           src.AutoEnableKey,
+		AutoEnableStrategy:      src.AutoEnableStrategy,
+		AutoEnableDelayMin:      src.AutoEnableDelayMin,
+		AutoEnableBackoffMaxMin: src.AutoEnableBackoffMaxMin,
+		AutoEnableDailyTime:     src.AutoEnableDailyTime,
+		DecisionBatchSize:       src.DecisionBatchSize,
+		EndpointPath:            src.EndpointPath,
+	}
+}
+
+// copyStringPtr 复制 *string 字段，避免复制出来的渠道与源渠道共享同一个字符串指针。
+func copyStringPtr(src *string) *string {
+	if src == nil {
+		return nil
+	}
+	value := *src
+	return &value
 }
 
 // ChannelKeyUpdate 仅更新 ChannelKey 的内存缓存（不落库），并标记为需要在 SaveCache 时写入数据库。
@@ -292,6 +420,20 @@ func ChannelUpdate(req *model.ChannelUpdateRequest, ctx context.Context) (*model
 		selectFields = append(selectFields, "auto_enable_daily_time")
 		updates.AutoEnableDailyTime = model.NormalizeAutoEnableDailyTime(*req.AutoEnableDailyTime)
 	}
+	if req.DecisionBatchSize != nil {
+		selectFields = append(selectFields, "decision_batch_size")
+		// 负数没有语义，统一归零（0 = 不分批），避免前端输入异常值写库。
+		batchSize := *req.DecisionBatchSize
+		if batchSize < 0 {
+			batchSize = 0
+		}
+		updates.DecisionBatchSize = batchSize
+	}
+	if req.EndpointPath != nil {
+		selectFields = append(selectFields, "endpoint_path")
+		// 空字符串表示回到出站默认路径（System One 为 /systemone，CF 为 /run）。
+		updates.EndpointPath = normalizeEndpointPath(*req.EndpointPath)
+	}
 
 	// 只有当有字段需要更新时才执行 UPDATE
 	if len(selectFields) > 0 {
@@ -498,6 +640,7 @@ func ChannelLLMList(ctx context.Context) ([]model.LLMChannel, error) {
 				Enabled:     channel.Enabled,
 				ChannelID:   channel.ID,
 				ChannelName: channel.Name,
+				ChannelType: channel.Type,
 			})
 		}
 	}

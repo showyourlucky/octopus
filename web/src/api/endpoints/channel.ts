@@ -14,6 +14,22 @@ export enum ChannelType {
     Gemini = 3,
     Volcengine = 4,
     OpenAIEmbedding = 5,
+    SystemOne = 6,
+    CloudflareWorkersAI = 7,
+}
+
+/**
+ * 决策（System One）渠道类型集合：只有这些类型能承接 /v1/systemone 请求。
+ * 与后端 model.DecisionChannelTypes 保持一致。
+ */
+export const DECISION_CHANNEL_TYPES: ReadonlySet<ChannelType> = new Set([
+    ChannelType.SystemOne,
+    ChannelType.CloudflareWorkersAI,
+]);
+
+/** 判断渠道类型是否为决策渠道（用于表单里只对决策渠道展示的分批上限等配置）。 */
+export function isDecisionChannelType(type: ChannelType): boolean {
+    return DECISION_CHANNEL_TYPES.has(type);
 }
 
 /**
@@ -75,6 +91,8 @@ export type Channel = {
 	    auto_enable_delay_min: number; // 固定延迟/退避基础延迟（分钟）
 	    auto_enable_backoff_max_min: number; // 退避上限（分钟）
 	    auto_enable_daily_time: string; // 每日定点 HH:MM
+    decision_batch_size: number; // 决策渠道单批题目上限，0 = 不分批
+    endpoint_path: string; // 决策渠道端点路径覆盖，空 = 出站默认（/systemone 或 CF 的 run）
     stats: StatsChannel;
 };
 
@@ -112,6 +130,8 @@ export type CreateChannelRequest = {
     auto_enable_delay_min?: number;
     auto_enable_backoff_max_min?: number;
     auto_enable_daily_time?: string;
+    decision_batch_size?: number;
+    endpoint_path?: string;
 };
 
 /**
@@ -141,6 +161,8 @@ export type UpdateChannelRequest = {
     auto_enable_delay_min?: number;
     auto_enable_backoff_max_min?: number;
     auto_enable_daily_time?: string;
+    decision_batch_size?: number;
+    endpoint_path?: string;
     // keys diff
     keys_to_add?: Array<Pick<ChannelKey, 'enabled' | 'channel_key' | 'remark'>>;
     keys_to_update?: Array<{ id: number; enabled?: boolean; channel_key?: string; remark?: string }>;
@@ -305,6 +327,38 @@ export function useDeleteChannel() {
         },
         onError: (error) => {
             logger.error('渠道删除失败:', error);
+        },
+    });
+}
+
+/**
+ * 渠道复制请求：只需源渠道 ID 与新名称，其余配置（含 Key）由服务端从源渠道继承。
+ */
+export type CopyChannelRequest = {
+    id: number;
+    name: string;
+};
+
+/**
+ * 复制渠道 Hook
+ *
+ * 复制在服务端完成（后端 op.ChannelCopy），前端只提交源 ID + 新名称：
+ * 这样 Key、扩展字段、运行期状态清零等规则只有一处实现。
+ */
+export function useCopyChannel() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async (data: CopyChannelRequest) => {
+            return apiClient.post<Channel>('/api/v1/channel/copy', data);
+        },
+        onSuccess: () => {
+            logger.log('渠道复制成功');
+            queryClient.invalidateQueries({ queryKey: ['channels', 'list'] });
+            queryClient.invalidateQueries({ queryKey: ['models', 'channel'] });
+        },
+        onError: (error) => {
+            logger.error('渠道复制失败:', error);
         },
     });
 }

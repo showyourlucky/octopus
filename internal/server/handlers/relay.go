@@ -28,6 +28,10 @@ func init() {
 		AddRoute(
 			router.NewRoute("/embeddings", http.MethodPost).
 				Handle(embedding),
+		).
+		AddRoute(
+			router.NewRoute("/systemone", http.MethodPost).
+				Handle(systemone),
 		)
 }
 
@@ -42,4 +46,7 @@ func message(c *gin.Context) {
 }
 func embedding(c *gin.Context) {
 	relay.Handler(relay.InboundTypeOpenAIEmbedding, c)
+}
+func systemone(c *gin.Context) {
+	relay.Handler(relay.InboundTypeSystemOne, c)
 }

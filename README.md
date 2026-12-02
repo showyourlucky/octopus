@@ -245,6 +245,8 @@ The program automatically appends API paths based on channel type. You only need
 | OpenAI Images | `/images/generations`, `/images/edits`, `/images/variations` | `https://api.openai.com/v1` | `https://api.openai.com/v1/images/generations` |
 | Anthropic | `/messages` | `https://api.anthropic.com/v1` | `https://api.anthropic.com/v1/messages` |
 | Gemini | `/models/:model:generateContent` | `https://generativelanguage.googleapis.com/v1beta` | `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent` |
+| System One (decision models) | `/systemone` | `https://api.typesafe.ai/v1` | `https://api.typesafe.ai/v1/systemone` |
+| Cloudflare Workers AI | `/run/:model` (model name lives in the path); keep the trailing `/v1` — it is what "refresh models" uses, the outbound strips it before appending `/run` | `https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/v1` | `https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/run/@cf/cloudflare/clef-flash` |
 
 > 💡 **Tip**: No need to include specific API endpoint paths in the Base URL - the program handles this automatically.
 
